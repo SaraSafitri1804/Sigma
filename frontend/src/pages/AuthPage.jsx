@@ -15,7 +15,7 @@ export default function AuthPage({ initialMode = 'login' }) {
   const [mode, setMode] = useState(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [sigName, setSigName] = useState('');
+  const [sigName, setSigName] = useState(''); // eslint-disable-line no-unused-vars
 
   const isLogin = mode === 'login';
   const switchTo = (m) => { setMode(m); setError(''); };
@@ -26,7 +26,7 @@ export default function AuthPage({ initialMode = 'login' }) {
     setBusy(true); setError('');
     try {
       await login(f.get('email'), f.get('password'));
-      navigate('/', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally { setBusy(false); }
@@ -35,13 +35,10 @@ export default function AuthPage({ initialMode = 'login' }) {
   async function onRegister(e) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const sig = fd.get('signature');
-    if (sig && sig.size === 0) fd.delete('signature');
-    if (sig && sig.size > 2 * 1024 * 1024) { setError('Gambar tanda tangan maksimal 2 MB.'); return; }
     setBusy(true); setError('');
     try {
       await register(fd);
-      navigate('/', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally { setBusy(false); }
@@ -73,7 +70,7 @@ export default function AuthPage({ initialMode = 'login' }) {
                 {isLogin ? 'Selamat Datang di SIGMA' : 'Buat Akun Penanda Tangan'}
               </h1>
               <p className="font-body text-body-md text-light-on-primary text-pretty">
-                {isLogin ? 'Tanda tangan digital yang aman dengan QR Code' : 'Daftarkan identitas dan gambar tanda tangan Anda'}
+                {isLogin ? 'Tanda tangan digital yang aman dengan QR Code' : 'Daftarkan identitas Anda untuk mulai menandatangani dokumen'}
               </p>
             </header>
 
@@ -114,16 +111,16 @@ export default function AuthPage({ initialMode = 'login' }) {
               <form onSubmit={onRegister} className="flex flex-col gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="font-body text-label-sm text-light-on-primary/90">Nama Lengkap</span>
-                  <input name="full_name" required placeholder="Contoh: Andi Aljabar" className={`${inputBase} px-3.5 py-2`} />
+                  <input name="full_name" required placeholder="Contoh: Sara Safitri" className={`${inputBase} px-3.5 py-2`} />
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1">
-                    <span className="font-body text-label-sm text-light-on-primary/90">Gelar</span>
-                    <input name="title" placeholder="S.Kom., M.T.I." className={`${inputBase} px-3.5 py-2`} />
+                    <span className="font-body text-label-sm text-light-on-primary/90">Gelar <span className="opacity-60">(opsional)</span></span>
+                    <input name="title" placeholder="S.Kom." className={`${inputBase} px-3.5 py-2`} />
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className="font-body text-label-sm text-light-on-primary/90">Jabatan</span>
-                    <input name="position" placeholder="Kaprodi" className={`${inputBase} px-3.5 py-2`} />
+                    <input name="position" placeholder="Dosen" className={`${inputBase} px-3.5 py-2`} />
                   </label>
                 </div>
                 <label className="flex flex-col gap-1">
@@ -134,14 +131,6 @@ export default function AuthPage({ initialMode = 'login' }) {
                   <span className="font-body text-label-sm text-light-on-primary/90">Password</span>
                   <input name="password" type="password" required minLength={6} autoComplete="new-password" placeholder="Minimal 6 karakter" className={`${inputBase} px-3.5 py-2`} />
                 </label>
-                <div className="flex flex-col gap-1">
-                  <span className="font-body text-label-sm text-light-on-primary/90">Unggah Gambar Tanda Tangan (PNG/JPG)</span>
-                  <label className="flex flex-col items-center justify-center gap-1 rounded-md border border-dashed border-light-on-primary/50 bg-light-on-primary/10 px-4 py-3 text-center hover:bg-light-on-primary/15 transition-colors cursor-pointer">
-                    <Icon name="upload_file" className="text-title-md text-light-on-primary" />
-                    <span className="font-body text-body-sm text-light-on-primary/90">{sigName || 'Pilih berkas PNG/JPG (maks. 2 MB)'}</span>
-                    <input name="signature" type="file" accept="image/png,image/jpeg" className="sr-only" onChange={(e) => setSigName(e.target.files?.[0]?.name || '')} />
-                  </label>
-                </div>
                 <div className="pt-2 flex flex-col gap-3">
                   <button type="submit" disabled={busy} className={btnRed.replace('py-3', 'py-2.5')}>
                     <span className="font-body text-label-lg">{busy ? 'Memproses…' : 'Daftar Sekarang'}</span>

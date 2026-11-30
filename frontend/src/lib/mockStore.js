@@ -23,7 +23,7 @@ function seed() {
     name: r[0], type: r[1], field_of_study: r[2], additional_info: r[3],
     status: r[4], signed_at: r[5], token: r[6],
     revoked_at: r[7] || null, revoke_reason: r[8] || null,
-    signer_name: 'Andi Aljabar, S.Kom., M.T.I.', signer_position: 'Kaprodi',
+    signer_name: 'Sara Safitri, S.Kom.', signer_position: 'Dosen',
     original_format: 'pdf',
     file_hash: Array.from({ length: 64 }, (_, k) => ((i * 7 + k * 3) % 16).toString(16)).join(''),
   }));

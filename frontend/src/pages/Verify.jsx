@@ -33,6 +33,20 @@ export default function Verify() {
 
   useEffect(() => {
     setData(null); setError('');
+    if (token === 'sigma-demo') {
+      setData({
+        token: 'sigma-9f8a2c41e7b0',
+        status: 'valid',
+        name: 'Kelas Pelatihan Hardware Rakit PC',
+        type: 'Persetujuan KProdi',
+        additional_info: 'Pelatihan Mahasiswa — Lab Komputer',
+        approved_by: 'Sara Safitri, S.Kom.',
+        approved_at: '2026-11-21T02:45:00Z',
+        signed_by: 'Sara Safitri, S.Kom.',
+        field_of_study: 'Teknik Informatika',
+      });
+      return;
+    }
     docs.verify(token).then(setData).catch((e) => setError(e.status === 404 ? 'Token tidak ditemukan. QR Code ini tidak terdaftar di sistem SIGMA.' : e.message));
   }, [token]);
 

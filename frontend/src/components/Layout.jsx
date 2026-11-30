@@ -6,7 +6,7 @@ import Icon from './Icon';
 import { useToast } from './Toast';
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: 'home', end: true },
+  { to: '/dashboard', label: 'Dashboard', icon: 'home', end: true },
   { to: '/dokumen', label: 'Dokumen', icon: 'description' },
   { to: '/tanda-tangani', label: 'Tanda Tangani', icon: 'draw' },
   { to: '/profil', label: 'Profil', icon: 'person' },

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
+import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 import Dashboard from './pages/Dashboard';
 import Documents from './pages/Documents';
@@ -21,17 +22,24 @@ function Protected({ children }) {
 function GuestOnly({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <Splash />;
-  return user ? <Navigate to="/" replace /> : children;
+  return user ? <Navigate to="/dashboard" replace /> : children;
+}
+
+function HomeRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <Splash />;
+  return user ? <Navigate to="/dashboard" replace /> : <LandingPage />;
 }
 
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<HomeRoute />} />
       <Route path="/verify/:token" element={<Verify />} />
       <Route path="/login" element={<GuestOnly><AuthPage initialMode="login" /></GuestOnly>} />
       <Route path="/daftar" element={<GuestOnly><AuthPage initialMode="register" /></GuestOnly>} />
       <Route element={<Protected><Layout /></Protected>}>
-        <Route index element={<Dashboard />} />
+        <Route path="dashboard" element={<Dashboard />} />
         <Route path="dokumen" element={<Documents />} />
         <Route path="tanda-tangani" element={<SignDocument />} />
         <Route path="profil" element={<Profile />} />

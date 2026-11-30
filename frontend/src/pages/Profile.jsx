@@ -76,12 +76,12 @@ export default function Profile() {
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="flex flex-col gap-1.5">
-                <span className="font-body text-label-sm text-light-on-surface">Gelar</span>
-                <input value={form.title} onChange={set('title')} placeholder="S.Kom., M.T.I." className={input} />
+                <span className="font-body text-label-sm text-light-on-surface">Gelar <span className="text-light-on-surface-variant">(opsional)</span></span>
+                <input value={form.title} onChange={set('title')} placeholder="S.Kom." className={input} />
               </label>
               <label className="flex flex-col gap-1.5">
                 <span className="font-body text-label-sm text-light-on-surface">Jabatan</span>
-                <input value={form.position} onChange={set('position')} placeholder="Kaprodi" className={input} />
+                <input value={form.position} onChange={set('position')} placeholder="Dosen" className={input} />
               </label>
             </div>
             <label className="flex flex-col gap-1.5">
