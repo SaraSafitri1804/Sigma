@@ -8,41 +8,126 @@ import Documents from './pages/Documents';
 import SignDocument from './pages/SignDocument';
 import Profile from './pages/Profile';
 import Verify from './pages/Verify';
+import SubmitDocument from './pages/student/SubmitDocument';
+import ForceChangePassword from './pages/lecturer/ForceChangePassword';
+import IncomingRequests from './pages/lecturer/IncomingRequests';
+import ManageUsers from './pages/admin/ManageUsers';
+import AllDocuments from './pages/admin/AllDocuments';
 
 function Splash() {
-  return <div className="min-h-screen flex items-center justify-center font-body text-body-md text-light-on-surface-variant" role="status">Memuat…</div>;
+  return (
+    <div className="min-h-screen flex items-center justify-center font-body text-body-md text-light-on-surface-variant" role="status">
+      Memuat…
+    </div>
+  );
 }
 
-function Protected({ children }) {
+function Protected({ children, allowMustChange = false }) {
   const { user, loading } = useAuth();
   if (loading) return <Splash />;
-  return user ? children : <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.must_change_password && !allowMustChange) {
+    return <Navigate to="/ganti-kata-sandi" replace />;
+  }
+  return children;
+}
+
+function RoleRoute({ roles, children }) {
+  const { user } = useAuth();
+  const role = user?.role || 'dosen';
+  if (!roles.includes(role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
 }
 
 function GuestOnly({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <Splash />;
-  return user ? <Navigate to="/dashboard" replace /> : children;
+  if (!user) return children;
+  return <Navigate to={user.must_change_password ? '/ganti-kata-sandi' : '/dashboard'} replace />;
 }
 
 function HomeRoute() {
   const { user, loading } = useAuth();
   if (loading) return <Splash />;
-  return user ? <Navigate to="/dashboard" replace /> : <LandingPage />;
+  if (!user) return <LandingPage />;
+  return <Navigate to={user.must_change_password ? '/ganti-kata-sandi' : '/dashboard'} replace />;
 }
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomeRoute />} />
+      <Route path="/verifikasi" element={<Verify />} />
       <Route path="/verify/:token" element={<Verify />} />
       <Route path="/login" element={<GuestOnly><AuthPage initialMode="login" /></GuestOnly>} />
       <Route path="/daftar" element={<GuestOnly><AuthPage initialMode="register" /></GuestOnly>} />
+      <Route
+        path="/ganti-kata-sandi"
+        element={
+          <Protected allowMustChange>
+            <ForceChangePassword />
+          </Protected>
+        }
+      />
       <Route element={<Protected><Layout /></Protected>}>
         <Route path="dashboard" element={<Dashboard />} />
-        <Route path="dokumen" element={<Documents />} />
-        <Route path="tanda-tangani" element={<SignDocument />} />
         <Route path="profil" element={<Profile />} />
+
+        {/* Mahasiswa */}
+        <Route
+          path="ajukan-surat"
+          element={
+            <RoleRoute roles={['mahasiswa']}>
+              <SubmitDocument />
+            </RoleRoute>
+          }
+        />
+
+        {/* Dosen */}
+        <Route
+          path="dokumen"
+          element={
+            <RoleRoute roles={['dosen']}>
+              <Documents />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="permintaan-masuk"
+          element={
+            <RoleRoute roles={['dosen']}>
+              <IncomingRequests />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="tanda-tangani"
+          element={
+            <RoleRoute roles={['dosen']}>
+              <SignDocument />
+            </RoleRoute>
+          }
+        />
+
+        {/* Admin */}
+        <Route
+          path="kelola-pengguna"
+          element={
+            <RoleRoute roles={['admin']}>
+              <ManageUsers />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="semua-dokumen"
+          element={
+            <RoleRoute roles={['admin']}>
+              <AllDocuments />
+            </RoleRoute>
+          }
+        />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

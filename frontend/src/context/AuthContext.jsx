@@ -19,10 +19,22 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('sigma:unauthorized', onUnauthorized);
   }, []);
 
-  const login = useCallback(async (email, password) => setUser(await auth.login(email, password)), []);
-  const register = useCallback(async (formData) => setUser(await auth.register(formData)), []);
+  const login = useCallback(async (email, password) => {
+    const u = await auth.login(email, password);
+    setUser(u);
+    return u;
+  }, []);
+  const register = useCallback(async (formData) => {
+    const u = await auth.register(formData);
+    setUser(u);
+    return u;
+  }, []);
   const logout = useCallback(() => { auth.logout(); setUser(null); }, []);
-  const refresh = useCallback(async () => setUser(await auth.me()), []);
+  const refresh = useCallback(async () => {
+    const u = await auth.me();
+    setUser(u);
+    return u;
+  }, []);
 
   const value = useMemo(
     () => ({ user, loading, login, register, logout, refresh }),

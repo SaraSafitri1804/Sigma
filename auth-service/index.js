@@ -22,6 +22,12 @@ if (!JWT_SECRET || !INTERNAL_KEY) {
 const UPLOAD_DIR = path.join(__dirname, 'uploads', 'signatures');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VALID_EXT = ['.png', '.jpg', '.jpeg'];
+const VALID_MIME = ['image/png', 'image/jpeg'];
+const isPng = (b) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+const isJpg = (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8;
+
 // ---------- upload gambar tanda tangan ----------
 const upload = multer({
   storage: multer.diskStorage({
@@ -31,13 +37,27 @@ const upload = multer({
   }),
   limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
   fileFilter: (req, file, cb) => {
-    const ok = ['image/png', 'image/jpeg'].includes(file.mimetype);
-    cb(ok ? null : new Error('Gambar tanda tangan harus PNG atau JPG'), ok);
+    const ext = path.extname(file.originalname).toLowerCase();
+    const ok = VALID_MIME.includes(file.mimetype) && VALID_EXT.includes(ext);
+    cb(ok ? null : new Error('Gambar tanda tangan harus berformat PNG atau JPG'), ok);
   },
 });
 
 function removeFile(p) {
   if (p) fs.promises.unlink(path.join(UPLOAD_DIR, p)).catch(() => {});
+}
+
+async function isValidSignatureImage(filename) {
+  const fullPath = path.join(UPLOAD_DIR, filename);
+  const fh = await fs.promises.open(fullPath, 'r');
+  try {
+    const buf = Buffer.alloc(12);
+    const { bytesRead } = await fh.read(buf, 0, 12, 0);
+    const slice = buf.subarray(0, bytesRead);
+    return isPng(slice) || isJpg(slice);
+  } finally {
+    await fh.close();
+  }
 }
 
 // ---------- helper ----------
@@ -50,19 +70,38 @@ const publicUser = (u) => ({
   title: u.title,
   position: u.position,
   email: u.email,
+  role: u.role,
+  is_active: u.is_active,
+  must_change_password: u.must_change_password,
   has_signature: !!u.signature_path,
   created_at: u.created_at,
+  updated_at: u.updated_at,
 });
 
 const signToken = (user) =>
-  jwt.sign({ sub: user.id, email: user.email }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+  jwt.sign(
+    { sub: user.id, email: user.email, role: user.role },
+    JWT_SECRET,
+    { expiresIn: JWT_EXPIRES_IN }
+  );
 
-// Gateway sudah memverifikasi JWT dan mengirim x-user-id.
+// Gateway memverifikasi JWT, mengambil status aktif & role terkini, lalu mengirim header tepercaya.
 function requireUser(req, res, next) {
   const id = req.headers['x-user-id'];
-  if (!id) return res.status(401).json({ message: 'Tidak terautentikasi' });
+  const role = req.headers['x-user-role'];
+  if (!id || !UUID.test(id)) return res.status(401).json({ message: 'Tidak terautentikasi' });
   req.userId = id;
+  req.userRole = role || null;
   next();
+}
+
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.userRole || !roles.includes(req.userRole)) {
+      return res.status(403).json({ message: 'Anda tidak memiliki hak akses untuk fitur ini' });
+    }
+    next();
+  };
 }
 
 function requireInternal(req, res, next) {
@@ -76,37 +115,42 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 // ---------- routes publik ----------
 app.get('/health', (req, res) => res.json({ service: 'auth-service', status: 'ok' }));
 
-// POST /register  (boleh multipart: signature = file gambar, opsional)
+// POST /register  -> khusus registrasi publik akun MAHASISWA
 app.post(
   '/register',
   upload.single('signature'),
   wrap(async (req, res) => {
-    const { full_name, title, position, email, password } = req.body;
     const sigFile = req.file ? req.file.filename : null;
+    // Registrasi publik tidak menerima gambar tanda tangan; hapus jika ikut dikirim.
+    if (sigFile) removeFile(sigFile);
+
+    const { full_name, email, password, role } = req.body || {};
+
+    // Tolak secara tegas percobaan registrasi publik dengan role selain mahasiswa.
+    if (role !== undefined && String(role).trim() !== '' && String(role).trim().toLowerCase() !== 'mahasiswa') {
+      return res.status(403).json({ message: 'Registrasi publik hanya diperbolehkan untuk akun mahasiswa' });
+    }
 
     if (!full_name || !email || !password) {
-      removeFile(sigFile);
-      return res.status(400).json({ message: 'full_name, email, dan password wajib diisi' });
+      return res.status(400).json({ message: 'Nama lengkap, email, dan kata sandi wajib diisi' });
     }
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      removeFile(sigFile);
+    if (!/^\S+@\S+\.\S+$/.test(String(email))) {
       return res.status(400).json({ message: 'Format email tidak valid' });
     }
-    if (password.length < 6) {
-      removeFile(sigFile);
-      return res.status(400).json({ message: 'Password minimal 6 karakter' });
+    if (String(password).length < 6) {
+      return res.status(400).json({ message: 'Kata sandi minimal 6 karakter' });
     }
 
-    const hash = await bcrypt.hash(password, 10);
+    const hash = await bcrypt.hash(String(password), 10);
     try {
       const { rows } = await pool.query(
-        `INSERT INTO users (full_name, title, position, email, password_hash, signature_path)
-         VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-        [full_name.trim(), title || null, position || null, email.toLowerCase().trim(), hash, sigFile]
+        `INSERT INTO users (full_name, title, position, email, password_hash, role, is_active, must_change_password, signature_path)
+         VALUES ($1, NULL, NULL, $2, $3, 'mahasiswa', TRUE, FALSE, NULL)
+         RETURNING *`,
+        [String(full_name).trim(), String(email).toLowerCase().trim(), hash]
       );
       res.status(201).json({ token: signToken(rows[0]), user: publicUser(rows[0]) });
     } catch (err) {
-      removeFile(sigFile);
       if (err.code === '23505')
         return res.status(409).json({ message: 'Email sudah terdaftar' });
       throw err;
@@ -118,16 +162,20 @@ app.post(
 app.post(
   '/login',
   wrap(async (req, res) => {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
     if (!email || !password)
-      return res.status(400).json({ message: 'Email dan password wajib diisi' });
+      return res.status(400).json({ message: 'Email dan kata sandi wajib diisi' });
 
     const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [
-      email.toLowerCase().trim(),
+      String(email).toLowerCase().trim(),
     ]);
     const user = rows[0];
-    const ok = user && (await bcrypt.compare(password, user.password_hash));
-    if (!ok) return res.status(401).json({ message: 'Email atau password salah' });
+    const ok = user && (await bcrypt.compare(String(password), user.password_hash));
+    if (!ok) return res.status(401).json({ message: 'Email atau kata sandi salah' });
+
+    if (!user.is_active) {
+      return res.status(403).json({ message: 'Akun Anda telah dinonaktifkan. Hubungi administrator.' });
+    }
 
     res.json({ token: signToken(user), user: publicUser(user) });
   })
@@ -141,37 +189,117 @@ app.get(
   wrap(async (req, res) => {
     const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.userId]);
     if (!rows[0]) return res.status(404).json({ message: 'User tidak ditemukan' });
+    if (!rows[0].is_active) return res.status(403).json({ message: 'Akun Anda telah dinonaktifkan' });
     res.json(publicUser(rows[0]));
   })
 );
 
-// PUT /me  (ubah nama, gelar, jabatan)
+// PUT /me  (dosen: identitas diatur admin; mahasiswa: hanya nama lengkap; admin: nama, gelar, jabatan)
 app.put(
   '/me',
   requireUser,
   wrap(async (req, res) => {
-    const { full_name, title, position } = req.body;
-    const { rows } = await pool.query(
-      `UPDATE users SET
-         full_name = COALESCE($2, full_name),
-         title     = COALESCE($3, title),
-         position  = COALESCE($4, position),
-         updated_at = NOW()
-       WHERE id = $1 RETURNING *`,
-      [req.userId, full_name || null, title ?? null, position ?? null]
-    );
+    if (req.userRole === 'dosen') {
+      return res.status(403).json({ message: 'Data identitas dosen hanya dapat diubah oleh admin' });
+    }
+    const { full_name, title, position } = req.body || {};
+    const cleanName = full_name !== undefined ? String(full_name).trim() : null;
+    if (cleanName !== null && !cleanName) {
+      return res.status(400).json({ message: 'Nama lengkap tidak boleh kosong' });
+    }
+
+    let query;
+    let params;
+    if (req.userRole === 'admin') {
+      query = `UPDATE users SET
+                 full_name  = COALESCE($2, full_name),
+                 title      = COALESCE($3, title),
+                 position   = COALESCE($4, position),
+                 updated_at = NOW()
+               WHERE id = $1 RETURNING *`;
+      params = [
+        req.userId,
+        cleanName,
+        title !== undefined ? (String(title).trim() || null) : null,
+        position !== undefined ? (String(position).trim() || null) : null,
+      ];
+    } else {
+      query = `UPDATE users SET
+                 full_name  = COALESCE($2, full_name),
+                 updated_at = NOW()
+               WHERE id = $1 RETURNING *`;
+      params = [req.userId, cleanName];
+    }
+
+    const { rows } = await pool.query(query, params);
     if (!rows[0]) return res.status(404).json({ message: 'User tidak ditemukan' });
     res.json(publicUser(rows[0]));
   })
 );
 
-// POST /me/signature  (upload / ganti gambar tanda tangan)
+// POST /change-password (dipakai saat login pertama dosen maupun ganti sandi di profil)
+app.post(
+  '/change-password',
+  requireUser,
+  wrap(async (req, res) => {
+    const { current_password, new_password } = req.body || {};
+    if (!current_password || !new_password) {
+      return res.status(400).json({ message: 'Kata sandi lama dan kata sandi baru wajib diisi' });
+    }
+    if (String(new_password).length < 6) {
+      return res.status(400).json({ message: 'Kata sandi baru minimal 6 karakter' });
+    }
+
+    const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.userId]);
+    const user = rows[0];
+    if (!user) return res.status(404).json({ message: 'User tidak ditemukan' });
+
+    const ok = await bcrypt.compare(String(current_password), user.password_hash);
+    if (!ok) return res.status(400).json({ message: 'Kata sandi lama tidak sesuai' });
+
+    if (String(current_password) === String(new_password)) {
+      return res.status(400).json({ message: 'Kata sandi baru harus berbeda dari kata sandi lama' });
+    }
+
+    const hash = await bcrypt.hash(String(new_password), 10);
+    const updated = await pool.query(
+      `UPDATE users SET password_hash = $2, must_change_password = FALSE, updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [req.userId, hash]
+    );
+    res.json({ message: 'Kata sandi berhasil diperbarui', user: publicUser(updated.rows[0]) });
+  })
+);
+
+// GET /lecturers  -> daftar dosen aktif untuk dropdown pengajuan mahasiswa
+app.get(
+  '/lecturers',
+  requireUser,
+  wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT id, full_name, title, position, email, (signature_path IS NOT NULL) AS has_signature
+       FROM users
+       WHERE role = 'dosen' AND is_active = TRUE
+       ORDER BY full_name ASC`
+    );
+    res.json(rows);
+  })
+);
+
+// POST /me/signature  (khusus dosen: upload / ganti gambar tanda tangan)
 app.post(
   '/me/signature',
   requireUser,
+  requireRole('dosen'),
   upload.single('signature'),
   wrap(async (req, res) => {
     if (!req.file) return res.status(400).json({ message: 'File "signature" wajib diupload' });
+
+    const validMagic = await isValidSignatureImage(req.file.filename);
+    if (!validMagic) {
+      removeFile(req.file.filename);
+      return res.status(400).json({ message: 'Isi berkas bukan gambar PNG atau JPG yang valid' });
+    }
 
     const old = await pool.query('SELECT signature_path FROM users WHERE id = $1', [req.userId]);
     if (!old.rows[0]) {
@@ -187,10 +315,11 @@ app.post(
   })
 );
 
-// GET /me/signature  (lihat gambar tanda tangan sendiri)
+// GET /me/signature  (khusus dosen: lihat gambar tanda tangan sendiri)
 app.get(
   '/me/signature',
   requireUser,
+  requireRole('dosen'),
   wrap(async (req, res) => {
     const { rows } = await pool.query('SELECT signature_path FROM users WHERE id = $1', [
       req.userId,
@@ -201,23 +330,174 @@ app.get(
   })
 );
 
+// ---------- routes admin ----------
+// GET /admin/users?q=&role=
+app.get(
+  '/admin/users',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const role = String(req.query.role || '').trim().toLowerCase();
+    const conds = [];
+    const params = [];
+
+    if (role && ['mahasiswa', 'dosen', 'admin'].includes(role)) {
+      params.push(role);
+      conds.push(`role = $${params.length}`);
+    }
+    if (q) {
+      params.push(`%${q}%`);
+      conds.push(`(LOWER(full_name) LIKE $${params.length} OR LOWER(email) LIKE $${params.length})`);
+    }
+
+    const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+    const { rows } = await pool.query(`SELECT * FROM users ${where} ORDER BY created_at DESC`, params);
+    res.json(rows.map(publicUser));
+  })
+);
+
+// POST /admin/users  -> membuat akun dosen baru (wajib ganti sandi awal saat login pertama)
+app.post(
+  '/admin/users',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const { full_name, title, position, email, password, role } = req.body || {};
+    if (role !== undefined && String(role).trim().toLowerCase() !== 'dosen') {
+      return res.status(400).json({ message: 'Pembuatan akun oleh admin hanya diperbolehkan untuk role dosen' });
+    }
+    if (!full_name || !email || !password) {
+      return res.status(400).json({ message: 'Nama lengkap, email, dan kata sandi awal wajib diisi' });
+    }
+    if (!/^\S+@\S+\.\S+$/.test(String(email))) {
+      return res.status(400).json({ message: 'Format email tidak valid' });
+    }
+    if (String(password).length < 6) {
+      return res.status(400).json({ message: 'Kata sandi awal minimal 6 karakter' });
+    }
+
+    const hash = await bcrypt.hash(String(password), 10);
+    try {
+      const { rows } = await pool.query(
+        `INSERT INTO users (full_name, title, position, email, password_hash, role, is_active, must_change_password)
+         VALUES ($1, $2, $3, $4, $5, 'dosen', TRUE, TRUE)
+         RETURNING *`,
+        [
+          String(full_name).trim(),
+          title ? String(title).trim() : null,
+          position ? String(position).trim() : 'Dosen',
+          String(email).toLowerCase().trim(),
+          hash,
+        ]
+      );
+      res.status(201).json(publicUser(rows[0]));
+    } catch (err) {
+      if (err.code === '23505')
+        return res.status(409).json({ message: 'Email sudah terdaftar' });
+      throw err;
+    }
+  })
+);
+
+// PATCH /admin/users/:id/role  -> ubah role mahasiswa <-> dosen
+app.patch(
+  '/admin/users/:id/role',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const targetId = req.params.id;
+    if (!UUID.test(targetId)) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+    if (targetId === req.userId) {
+      return res.status(403).json({ message: 'Admin tidak dapat mengubah peran akunnya sendiri' });
+    }
+
+    const newRole = String(req.body?.role || '').trim().toLowerCase();
+    if (!['mahasiswa', 'dosen'].includes(newRole)) {
+      return res.status(400).json({ message: 'Role hanya boleh diubah menjadi mahasiswa atau dosen' });
+    }
+
+    const found = await pool.query('SELECT * FROM users WHERE id = $1', [targetId]);
+    const target = found.rows[0];
+    if (!target) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+    if (target.role === 'admin') {
+      return res.status(403).json({ message: 'Peran akun admin tidak dapat diubah' });
+    }
+
+    const nextTitle =
+      newRole === 'dosen'
+        ? req.body.title !== undefined
+          ? String(req.body.title || '').trim() || null
+          : target.title
+        : null;
+    const nextPosition =
+      newRole === 'dosen'
+        ? req.body.position !== undefined
+          ? String(req.body.position || '').trim() || 'Dosen'
+          : target.position || 'Dosen'
+        : null;
+
+    const { rows } = await pool.query(
+      `UPDATE users SET role = $2, title = $3, position = $4, updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [targetId, newRole, nextTitle, nextPosition]
+    );
+    res.json(publicUser(rows[0]));
+  })
+);
+
+// PATCH /admin/users/:id/status  -> aktifkan / nonaktifkan akun pengguna
+app.patch(
+  '/admin/users/:id/status',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const targetId = req.params.id;
+    if (!UUID.test(targetId)) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+    if (targetId === req.userId) {
+      return res.status(403).json({ message: 'Admin tidak dapat menonaktifkan akunnya sendiri' });
+    }
+
+    const { is_active } = req.body || {};
+    if (typeof is_active !== 'boolean') {
+      return res.status(400).json({ message: 'Field is_active harus berupa boolean (true/false)' });
+    }
+
+    const found = await pool.query('SELECT * FROM users WHERE id = $1', [targetId]);
+    const target = found.rows[0];
+    if (!target) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+    if (target.role === 'admin') {
+      return res.status(403).json({ message: 'Status akun admin tidak dapat diubah' });
+    }
+
+    const { rows } = await pool.query(
+      `UPDATE users SET is_active = $2, updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [targetId, is_active]
+    );
+    res.json(publicUser(rows[0]));
+  })
+);
+
 // ---------- routes internal (antar service, bukan untuk publik) ----------
-// GET /internal/users/:id  -> profil penanda tangan untuk Signing / Verification Service
+// GET /internal/users/:id  -> profil & status aktif pengguna untuk Gateway / Service lain
 app.get(
   '/internal/users/:id',
   requireInternal,
   wrap(async (req, res) => {
+    if (!UUID.test(req.params.id)) return res.status(404).json({ message: 'User tidak ditemukan' });
     const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.params.id]);
     if (!rows[0]) return res.status(404).json({ message: 'User tidak ditemukan' });
     res.json(publicUser(rows[0]));
   })
 );
 
-// GET /internal/users/:id/signature -> gambar tanda tangan untuk QR & PDF Service
+// GET /internal/users/:id/signature -> gambar tanda tangan untuk Signing / QR & PDF Service
 app.get(
   '/internal/users/:id/signature',
   requireInternal,
   wrap(async (req, res) => {
+    if (!UUID.test(req.params.id)) return res.status(404).json({ message: 'User tidak ditemukan' });
     const { rows } = await pool.query('SELECT signature_path FROM users WHERE id = $1', [
       req.params.id,
     ]);
@@ -229,7 +509,12 @@ app.get(
 
 // ---------- error handler ----------
 app.use((err, req, res, next) => {
-  if (err instanceof multer.MulterError || /PNG atau JPG/.test(err.message))
+  if (err instanceof multer.MulterError) {
+    return res.status(400).json({
+      message: err.code === 'LIMIT_FILE_SIZE' ? 'Ukuran gambar tanda tangan maksimal 2 MB' : err.message,
+    });
+  }
+  if (/PNG atau JPG/.test(err.message))
     return res.status(400).json({ message: err.message });
   console.error(err);
   res.status(500).json({ message: 'Terjadi kesalahan pada server' });

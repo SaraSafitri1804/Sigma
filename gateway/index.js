@@ -8,8 +8,9 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 
 const PORT = process.env.GATEWAY_PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) {
-  console.error('JWT_SECRET wajib diisi di file .env');
+const INTERNAL_KEY = process.env.INTERNAL_KEY;
+if (!JWT_SECRET || !INTERNAL_KEY) {
+  console.error('JWT_SECRET dan INTERNAL_KEY wajib diisi di file .env');
   process.exit(1);
 }
 
@@ -33,14 +34,23 @@ const PUBLIC = [
   { method: 'POST', test: (p) => /^\/api\/verify\/[^/]+\/check-file$/.test(p) },
 ];
 
-app.use((req, res, next) => {
-  // Jangan percaya header identitas dari luar
+// Rute yang tetap diizinkan ketika user wajib mengganti kata sandi awal
+const ALLOWED_WHEN_MUST_CHANGE_PW = [
+  { method: 'GET', test: (p) => p === '/api/auth/me' },
+  { method: 'POST', test: (p) => p === '/api/auth/change-password' },
+];
+
+app.use(async (req, res, next) => {
+  // Jangan percaya header identitas maupun kunci internal dari luar
   delete req.headers['x-user-id'];
+  delete req.headers['x-user-role'];
+  delete req.headers['x-user-must-change-password'];
   delete req.headers['x-internal-key'];
 
   // Rute internal antar service tidak boleh lewat gateway
-  if (/^\/api\/[^/]+\/internal(\/|$)/.test(req.path))
+  if (/^\/api\/[^/]+\/internal(\/|$)/.test(req.path)) {
     return res.status(404).json({ message: 'Not found' });
+  }
 
   if (PUBLIC.some((r) => r.method === req.method && r.test(req.path))) return next();
 
@@ -48,13 +58,48 @@ app.use((req, res, next) => {
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return res.status(401).json({ message: 'Token login diperlukan' });
 
+  let payload;
   try {
-    const payload = jwt.verify(token, JWT_SECRET);
-    req.headers['x-user-id'] = payload.sub;
-    next();
+    payload = jwt.verify(token, JWT_SECRET);
   } catch {
-    res.status(401).json({ message: 'Token tidak valid atau kedaluwarsa' });
+    return res.status(401).json({ message: 'Token tidak valid atau kedaluwarsa' });
   }
+
+  // Ambil role, status aktif, dan flag wajib ganti sandi terbaru dari Auth Service
+  let userRes;
+  try {
+    userRes = await fetch(`${targets.auth}/internal/users/${encodeURIComponent(payload.sub)}`, {
+      headers: { 'x-internal-key': INTERNAL_KEY },
+    });
+  } catch {
+    return res.status(503).json({ message: 'Auth Service belum jalan' });
+  }
+
+  if (userRes.status === 404) {
+    return res.status(401).json({ message: 'Akun tidak ditemukan atau sesi tidak valid' });
+  }
+  if (!userRes.ok) {
+    return res.status(502).json({ message: 'Gagal memverifikasi status akun' });
+  }
+
+  const user = await userRes.json();
+  if (!user.is_active) {
+    return res.status(403).json({ message: 'Akun Anda telah dinonaktifkan. Hubungi administrator.' });
+  }
+
+  if (
+    user.must_change_password &&
+    !ALLOWED_WHEN_MUST_CHANGE_PW.some((r) => r.method === req.method && r.test(req.path))
+  ) {
+    return res.status(403).json({
+      message: 'Anda wajib mengganti kata sandi awal sebelum mengakses fitur ini.',
+    });
+  }
+
+  req.headers['x-user-id'] = user.id;
+  req.headers['x-user-role'] = user.role;
+  req.headers['x-user-must-change-password'] = String(!!user.must_change_password);
+  next();
 });
 
 const proxy = (prefix, target, rewrite) =>

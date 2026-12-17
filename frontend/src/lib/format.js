@@ -16,10 +16,20 @@ function parts(iso) {
 const MON_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const MON_LONG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
+export function fmtDate(iso) {
+  if (!iso) return '-';
+  const p = parts(iso);
+  return `${pad(p.d)} ${MON_SHORT[p.m - 1]} ${p.y}`;
+}
+
 export function fmtDateTime(iso) {
   if (!iso) return '-';
   const p = parts(iso);
   return `${pad(p.d)} ${MON_SHORT[p.m - 1]} ${p.y}, ${p.hh}:${p.mm}`;
+}
+
+export function roleLabel(role) {
+  return { mahasiswa: 'Mahasiswa', dosen: 'Dosen', admin: 'Administrator' }[role] || 'Pengguna';
 }
 
 export function fmtLong(iso) {

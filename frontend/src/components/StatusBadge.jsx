@@ -2,12 +2,23 @@ import Icon from './Icon';
 
 const MAP = {
   valid: { label: 'Valid', icon: 'check_circle', cls: 'bg-status-valid-container text-on-status-valid-container' },
-  revoked: { label: 'Dicabut', icon: 'cancel', cls: 'bg-status-revoked-container text-on-status-revoked-container' },
+  signed: { label: 'Ditandatangani', icon: 'check_circle', cls: 'bg-status-valid-container text-on-status-valid-container whitespace-nowrap' },
+  ditandatangani: { label: 'Ditandatangani', icon: 'check_circle', cls: 'bg-status-valid-container text-on-status-valid-container whitespace-nowrap' },
+  pending: { label: 'Menunggu', icon: 'schedule', cls: 'bg-light-primary-container text-light-on-primary-container whitespace-nowrap' },
+  menunggu: { label: 'Menunggu', icon: 'schedule', cls: 'bg-light-primary-container text-light-on-primary-container whitespace-nowrap' },
+  approved: { label: 'Diterima', icon: 'task_alt', cls: 'bg-light-secondary-container text-light-on-secondary-container whitespace-nowrap' },
+  rejected: { label: 'Ditolak', icon: 'cancel', cls: 'bg-status-invalid-container text-on-status-invalid-container whitespace-nowrap' },
+  ditolak: { label: 'Ditolak', icon: 'cancel', cls: 'bg-status-invalid-container text-on-status-invalid-container whitespace-nowrap' },
+  revoked: { label: 'Dicabut', icon: 'block', cls: 'bg-status-revoked-container text-on-status-revoked-container whitespace-nowrap' },
+  dicabut: { label: 'Dicabut', icon: 'block', cls: 'bg-status-revoked-container text-on-status-revoked-container whitespace-nowrap' },
   invalid: { label: 'Tidak Valid', icon: 'warning', cls: 'bg-status-invalid-container text-on-status-invalid-container whitespace-nowrap' },
+  active: { label: 'Aktif', icon: 'check_circle', cls: 'bg-status-valid-container text-on-status-valid-container whitespace-nowrap' },
+  inactive: { label: 'Nonaktif', icon: 'block', cls: 'bg-status-revoked-container text-on-status-revoked-container whitespace-nowrap' },
 };
 
 export default function StatusBadge({ status }) {
-  const s = MAP[status] || MAP.invalid;
+  const key = String(status || '').toLowerCase();
+  const s = MAP[key] || MAP.invalid;
   return (
     <span role="status" className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${s.cls}`}>
       <Icon name={s.icon} className="text-label-sm" />

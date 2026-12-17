@@ -5,57 +5,57 @@ import illustration from '../assets/login-illustration.png';
 export default function LandingPage() {
   const steps = [
     {
-      number: '1',
-      title: 'Upload dokumen',
-      desc: 'PDF, Word, Excel, PowerPoint, atau gambar.',
+      number: 'Langkah 1',
+      title: 'Mahasiswa mengajukan surat ke dosen tujuan',
+      desc: 'Unggah dokumen akademik dan pilih penanda tangan yang dituju.',
       icon: 'upload_file',
     },
     {
-      number: '2',
-      title: 'Tanda tangani + QR',
-      desc: 'Geser posisi tanda tangan dan QR di halaman.',
+      number: 'Langkah 2',
+      title: 'Dosen menandatangani dan QR Code ditempel',
+      desc: 'Penanda tangan menyetujui surat dan menyematkan QR verifikasi.',
       icon: 'draw',
     },
     {
-      number: '3',
-      title: 'Kirim kembali',
-      desc: 'Unduh PDF, gambar, Word, atau ZIP, lalu kirim lewat WhatsApp.',
-      icon: 'send',
+      number: 'Langkah 3',
+      title: 'Unduh hasil (PDF, Gambar, Word, ZIP)',
+      desc: 'Dokumen bertanda tangan siap diunduh dalam berbagai format.',
+      icon: 'download',
     },
     {
-      number: '4',
-      title: 'Scan untuk verifikasi',
-      desc: 'Status Valid, Dicabut, atau Tidak Valid, tanpa login.',
+      number: 'Langkah 4',
+      title: 'Siapa pun memindai QR untuk verifikasi',
+      desc: 'Pihak ketiga dapat langsung memeriksa status dan keaslian dokumen.',
       icon: 'qr_code_scanner',
     },
   ];
 
-  const safetyPoints = [
+  const features = [
     {
-      title: 'QR terkunci ke satu dokumen',
-      desc: 'Tanda tangan yang disalin ke dokumen lain tetap menampilkan dokumen asli saat di-scan.',
-      icon: 'lock',
+      title: 'Token Verifikasi pada QR Code',
+      desc: 'QR Code membawa token acak yang menampilkan data dokumen aslinya saat dipindai.',
+      icon: 'qr_code_2',
     },
     {
-      title: 'Cek keaslian file',
-      desc: 'File yang diubah 1 byte pun terdeteksi tidak cocok.',
+      title: 'Verifikasi Publik Tanpa Akun',
+      desc: 'Siapa pun dapat memeriksa status tanda tangan melalui tautan QR tanpa masuk.',
+      icon: 'public',
+    },
+    {
+      title: 'Cek Keaslian File (SHA-256)',
+      desc: 'Unggah berkas hasil untuk dicocokkan dengan hash yang tersimpan di server.',
       icon: 'verified_user',
-    },
-    {
-      title: 'Bisa dicabut kapan saja',
-      desc: 'Jika disalahgunakan, penanda tangan mencabut dan status berubah Dicabut.',
-      icon: 'cancel',
     },
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-light-background text-light-on-surface">
-      {/* Navbar Header */}
-      <header className="border-b border-light-outline-variant bg-light-surface-container-lowest/80 backdrop-blur sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-lg bg-brand-blue flex items-center justify-center text-white shadow-sm">
-              <Icon name="qr_code_2" className="text-2xl" />
+    <div id="beranda" className="min-h-screen flex flex-col bg-light-background text-light-on-surface">
+      {/* Navbar */}
+      <header className="border-b border-light-outline-variant bg-light-surface-container-lowest/90 backdrop-blur sticky top-0 z-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-lg bg-brand-blue flex items-center justify-center text-light-on-primary shadow-sm">
+              <Icon name="qr_code_scanner" className="text-2xl" />
             </div>
             <div className="flex flex-col">
               <span className="font-display font-bold tracking-tight text-xl text-brand-blue leading-none">
@@ -67,16 +67,22 @@ export default function LandingPage() {
             </div>
           </Link>
 
+          <nav aria-label="Navigasi landing page" className="hidden md:flex items-center gap-6 font-body text-label-lg text-light-on-surface-variant">
+            <a href="#beranda" className="hover:text-brand-blue transition-colors">Beranda</a>
+            <a href="#cara-kerja" className="hover:text-brand-blue transition-colors">Cara Kerja</a>
+            <Link to="/verifikasi" className="hover:text-brand-blue transition-colors">Verifikasi</Link>
+          </nav>
+
           <div className="flex items-center gap-3">
             <Link
               to="/login"
-              className="px-4 py-2 rounded-full font-body text-label-md text-brand-blue hover:bg-light-primary-container/40 transition-colors font-medium"
+              className="px-4 py-2 rounded-full font-body text-label-lg text-brand-blue border border-brand-blue/30 hover:bg-light-primary-container/40 transition-colors"
             >
               Masuk
             </Link>
             <Link
               to="/daftar"
-              className="px-4 py-2 rounded-full font-body text-label-md bg-brand-blue text-white hover:bg-accent-blue transition-colors shadow-sm font-medium"
+              className="px-4 py-2 rounded-full font-body text-label-lg bg-brand-blue text-light-on-primary hover:bg-accent-blue transition-colors shadow-sm"
             >
               Daftar
             </Link>
@@ -84,88 +90,59 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="flex-1">
-        {/* Hero Section */}
-        <section className="border-b border-light-outline-variant bg-light-surface-container-low py-12 md:py-20">
+        {/* Hero */}
+        <section className="py-10 md:py-16">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-              {/* Kolom Kiri: Teks & CTA */}
-              <div className="lg:col-span-7 space-y-6">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-primary-container/60 text-brand-blue text-xs font-semibold uppercase tracking-wider">
-                  <Icon name="verified" className="text-sm" />
-                  Keamanan Dokumen Digital Kampus
+            <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-6 sm:p-10 shadow-[0_8px_28px_rgba(11,79,158,0.08)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 space-y-5">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-primary-container text-light-on-primary-container font-body text-label-sm">
+                  <Icon name="verified" className="text-title-md text-brand-blue" />
+                  Sistem Informasi Tanda Tangan Digital Akademik
                 </div>
-                <h1 className="font-display text-4xl sm:text-5xl lg:text-5xl font-bold text-light-on-surface leading-tight tracking-tight">
-                  Tanda Tangan Digital <br className="hidden sm:inline" />
-                  <span className="text-brand-blue">Anti Penyalahgunaan</span>
+                <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold text-light-on-surface leading-tight tracking-tight">
+                  Pengajuan dan Verifikasi Tanda Tangan{' '}
+                  <span className="text-brand-blue">Surat Akademik</span>
                 </h1>
-                <p className="font-body text-body-lg text-light-on-surface-variant max-w-xl leading-relaxed">
-                  Setiap tanda tangan dikunci ke satu dokumen lewat QR code. Siapa pun bisa scan untuk memastikan dokumen asli dan masih berlaku.
+                <p className="font-body text-body-md sm:text-base text-light-on-surface-variant max-w-xl leading-relaxed">
+                  Setiap surat yang ditandatangani memuat QR Code berisi token verifikasi. Siapa pun dapat memeriksa status dokumen dan mencocokkan berkas dengan hash SHA-256, tanpa akun.
                 </p>
-                <div className="flex flex-wrap items-center gap-4 pt-2">
+                <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Link
                     to="/login"
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-brand-blue text-white font-medium hover:bg-accent-blue transition-all shadow-md hover:shadow-lg text-body-md"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded bg-brand-blue text-light-on-primary font-body text-label-lg hover:bg-accent-blue transition-colors shadow-sm"
                   >
-                    <span>Masuk sebagai Penanda Tangan</span>
-                    <Icon name="arrow_forward" className="text-lg" />
+                    <span>Mulai Sekarang</span>
+                    <Icon name="arrow_forward" className="text-title-md" />
                   </Link>
                   <Link
-                    to="/verify/sigma-demo"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-medium transition-colors text-body-md shadow-sm"
+                    to="/verifikasi"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-body text-label-lg transition-colors"
                   >
-                    <Icon name="preview" className="text-lg text-light-on-surface-variant" />
-                    <span>Contoh Halaman Verifikasi</span>
+                    <Icon name="fact_check" className="text-title-md text-brand-blue" />
+                    <span>Cek Keaslian File</span>
                   </Link>
                 </div>
               </div>
 
-              {/* Kolom Kanan: Ilustrasi / Preview Card */}
               <div className="lg:col-span-5 flex justify-center">
-                <div className="w-full max-w-md bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-6 shadow-xl relative overflow-hidden group">
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-light-primary-container/30 rounded-bl-full pointer-events-none" />
-                  
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between border-b border-light-outline-variant pb-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-red-400" />
-                        <div className="w-3 h-3 rounded-full bg-yellow-400" />
-                        <div className="w-3 h-3 rounded-full bg-green-400" />
-                      </div>
-                      <span className="text-xs font-mono text-light-on-surface-variant bg-light-surface-container px-2 py-0.5 rounded">
-                        dokumen + TTD + QR
-                      </span>
-                    </div>
-
-                    {/* Pratinjau Ilustrasi Dokumen */}
-                    <div className="relative border border-dashed border-light-outline-variant rounded-lg p-5 bg-light-surface-container-low/50 flex flex-col items-center justify-center min-h-[220px]">
-                      {illustration ? (
-                        <img
-                          src={illustration}
-                          alt="Ilustrasi tanda tangan digital SIGMA"
-                          className="max-h-48 object-contain drop-shadow-sm mb-2"
-                        />
-                      ) : (
-                        <div className="text-center space-y-2">
-                          <Icon name="description" className="text-5xl text-brand-blue" />
-                          <p className="text-xs text-light-on-surface-variant">Dokumen Terverifikasi QR</p>
-                        </div>
-                      )}
-                      
-                      <div className="w-full bg-white/90 border border-light-outline-variant rounded p-2.5 flex items-center justify-between shadow-sm mt-2">
-                        <div className="flex items-center gap-2">
-                          <Icon name="qr_code_2" className="text-2xl text-brand-blue" />
-                          <div>
-                            <div className="text-[11px] font-bold text-light-on-surface">Sara Safitri, S.Kom.</div>
-                            <div className="text-[10px] text-light-on-surface-variant font-mono">sigma-9f8e-4a12</div>
-                          </div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-status-valid-container text-on-status-valid-container">
-                          ✓ VALID
-                        </span>
+                <div className="w-full max-w-md bg-light-surface-container-low border border-light-outline-variant rounded-lg p-5 flex flex-col items-center gap-3">
+                  <img
+                    src={illustration}
+                    alt="Ilustrasi dokumen dengan tanda tangan dan QR Code SIGMA"
+                    className="max-h-56 w-full object-contain drop-shadow-sm"
+                  />
+                  <div className="w-full bg-light-surface-container-lowest border border-light-outline-variant rounded p-2.5 flex items-center justify-between shadow-sm">
+                    <div className="flex items-center gap-2">
+                      <Icon name="qr_code_2" className="text-2xl text-brand-blue" />
+                      <div>
+                        <div className="font-body text-label-sm text-light-on-surface">Tanda Tangan + QR Terkunci</div>
+                        <div className="font-mono text-[11px] text-light-on-surface-variant">Verifikasi Token &amp; SHA-256</div>
                       </div>
                     </div>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-status-valid-container text-on-status-valid-container">
+                      Valid
+                    </span>
                   </div>
                 </div>
               </div>
@@ -173,74 +150,62 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Section: Cara Kerja */}
-        <section className="py-16 md:py-20 border-b border-light-outline-variant bg-light-surface-container-lowest">
+        {/* Cara Kerja */}
+        <section id="cara-kerja" className="py-12 md:py-16 border-t border-light-outline-variant bg-light-surface-container-lowest">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-left md:text-center max-w-2xl mx-auto mb-12">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-light-on-surface mb-3">
-                Cara kerja
+            <div className="mb-8">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-light-on-surface mb-2">
+                Cara Kerja
               </h2>
               <p className="font-body text-body-md text-light-on-surface-variant">
-                Alur sederhana penandatanganan dan pembuktian keaslian dokumen tanpa proses yang rumit.
+                Empat langkah ringkas dari pengajuan surat hingga verifikasi publik.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {steps.map((item) => (
-                <div
+                <article
                   key={item.number}
-                  className="bg-light-surface-container-low border border-light-outline-variant rounded-xl p-6 flex flex-col justify-between hover:shadow-md transition-shadow relative"
+                  className="bg-light-surface-container-low border border-light-outline-variant rounded-md p-5 flex flex-col gap-3 hover:shadow-md transition-shadow"
                 >
-                  <div>
-                    <div className="w-9 h-9 rounded-full bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center font-display font-bold text-brand-blue text-sm mb-4 shadow-sm">
-                      {item.number}
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-md bg-light-primary-container text-brand-blue flex items-center justify-center">
+                      <Icon name={item.icon} className="text-headline-sm" />
                     </div>
-                    <div className="flex items-center gap-2 mb-2">
-                      <Icon name={item.icon} className="text-lg text-brand-blue" />
-                      <h3 className="font-display font-bold text-body-lg text-light-on-surface">
-                        {item.title}
-                      </h3>
-                    </div>
-                    <p className="font-body text-body-sm text-light-on-surface-variant leading-relaxed">
-                      {item.desc}
-                    </p>
+                    <span className="font-body text-label-sm text-brand-blue">{item.number}</span>
                   </div>
-                </div>
+                  <h3 className="font-headline text-title-md text-light-on-surface">{item.title}</h3>
+                  <p className="font-body text-body-sm text-light-on-surface-variant leading-relaxed">{item.desc}</p>
+                </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Section: Kenapa Aman */}
-        <section className="py-16 md:py-20 bg-light-surface-container-low">
+        {/* Fitur Utama */}
+        <section className="py-12 md:py-16 border-t border-light-outline-variant bg-light-background">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-left md:text-center max-w-2xl mx-auto mb-12">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-light-on-surface mb-3">
-                Kenapa aman
+            <div className="mb-8">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-light-on-surface mb-2">
+                Fitur Utama
               </h2>
               <p className="font-body text-body-md text-light-on-surface-variant">
-                Perlindungan ganda dengan enkripsi QR dan verifikasi hash dokumen.
+                Dirancang untuk memudahkan pemeriksaan surat akademik.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {safetyPoints.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-6 flex flex-col justify-between hover:shadow-md transition-shadow"
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {features.map((item) => (
+                <article
+                  key={item.title}
+                  className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 flex flex-col gap-3 hover:shadow-md transition-shadow"
                 >
-                  <div>
-                    <div className="w-12 h-12 rounded-lg bg-light-primary-container/40 flex items-center justify-center text-brand-blue mb-4">
-                      <Icon name={item.icon} className="text-2xl" />
-                    </div>
-                    <h3 className="font-display font-bold text-body-lg text-light-on-surface mb-2">
-                      {item.title}
-                    </h3>
-                    <p className="font-body text-body-sm text-light-on-surface-variant leading-relaxed">
-                      {item.desc}
-                    </p>
+                  <div className="w-11 h-11 rounded-md bg-light-primary-container text-brand-blue flex items-center justify-center">
+                    <Icon name={item.icon} className="text-headline-md" />
                   </div>
-                </div>
+                  <h3 className="font-headline text-title-md text-light-on-surface">{item.title}</h3>
+                  <p className="font-body text-body-sm text-light-on-surface-variant leading-relaxed">{item.desc}</p>
+                </article>
               ))}
             </div>
           </div>
@@ -248,22 +213,13 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-light-outline-variant bg-light-surface-container-high py-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-body text-light-on-surface-variant">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-light-on-surface">SIGMA</span>
-            <span>·</span>
-            <span>Sistem Tanda Tangan Digital Berbasis QR</span>
+      <footer className="border-t border-light-outline-variant bg-light-surface-container-lowest py-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-body-sm font-body text-light-on-surface-variant">
+          <div>
+            <span className="font-semibold text-light-on-surface">SIGMA</span>{' '}
+            Sistem Informasi Tanda Tangan Digital berbasis QR untuk Dokumen Akademik
           </div>
-          <div className="flex items-center gap-4">
-            <Link to="/login" className="hover:text-brand-blue transition-colors">
-              Masuk
-            </Link>
-            <span>·</span>
-            <Link to="/daftar" className="hover:text-brand-blue transition-colors">
-              Daftar
-            </Link>
-          </div>
+          <span>&copy; 2026 SIGMA</span>
         </div>
       </footer>
     </div>

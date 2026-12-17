@@ -70,6 +70,8 @@ export const auth = {
   },
   me: () => request('/api/auth/me'),
   updateMe: (data) => request('/api/auth/me', { method: 'PUT', json: data }),
+  changePassword: (data) => request('/api/auth/change-password', { method: 'POST', json: data }),
+  lecturers: () => request('/api/auth/lecturers'),
   uploadSignature(file) {
     const fd = new FormData();
     fd.append('signature', file);
@@ -81,6 +83,31 @@ export const auth = {
     return URL.createObjectURL(await res.blob());
   },
   logout: clearToken,
+};
+
+/* ----------------------------------------------------------------- admin & workflow endpoints */
+export const adminApi = {
+  users: (q = '', role = '') => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (role) params.set('role', role);
+    const qs = params.toString();
+    return request(`/api/auth/admin/users${qs ? `?${qs}` : ''}`);
+  },
+  createLecturer: (data) => request('/api/auth/admin/users', { method: 'POST', json: data }),
+  updateUserRole: (id, data) => request(`/api/auth/admin/users/${id}/role`, { method: 'PATCH', json: data }),
+  updateUserStatus: (id, is_active) => request(`/api/auth/admin/users/${id}/status`, { method: 'PATCH', json: { is_active } }),
+  documents: () => request('/api/documents/admin/all'),
+};
+
+export const requestsApi = {
+  listIncoming: () => request('/api/signatures/requests/incoming'),
+  listMine: () => request('/api/documents/submissions'),
+  submit(formData) {
+    return request('/api/documents/submissions', { method: 'POST', body: formData });
+  },
+  approve: (id) => request(`/api/signatures/requests/${id}/approve`, { method: 'POST' }),
+  reject: (id, reason) => request(`/api/signatures/requests/${id}/reject`, { method: 'POST', json: { reason } }),
 };
 
 /* ----------------------------------------------------------------- helper */
@@ -210,8 +237,10 @@ const real = {
     const res = await request(`/api/documents/${docId}/preview/${page}`, { raw: true });
     return URL.createObjectURL(await res.blob());
   },
-  async sign({ docId, name, type, additional_info, field_of_study, label, page, x, y }) {
-    await request(`/api/documents/${docId}`, { method: 'PUT', json: { name, type, additional_info, field_of_study } });
+  async sign({ docId, name, type, additional_info, field_of_study, label, page, x, y, skipMetadataUpdate = false }) {
+    if (!skipMetadataUpdate) {
+      await request(`/api/documents/${docId}`, { method: 'PUT', json: { name, type, additional_info, field_of_study } });
+    }
     return request('/api/signatures', { method: 'POST', json: { document_id: docId, label, page, x, y } });
   },
   revoke: (id, reason) => request(`/api/signatures/${id}/revoke`, { method: 'POST', json: { reason } }),

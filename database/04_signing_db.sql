@@ -1,12 +1,12 @@
 -- Jalankan pada koneksi ke database "signing_db".
--- (File yang sama juga dijalankan otomatis oleh Signing Service saat start.)
+-- (File yang sama juga dijalankan otomatis dan idempoten oleh Signing Service saat start.)
 CREATE TABLE IF NOT EXISTS signatures (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  document_id      UUID NOT NULL,               -- id dokumen di document_db
-  signer_id        UUID NOT NULL,               -- id user di auth_db
-  token            VARCHAR(64) NOT NULL UNIQUE, -- isi QR: https://domain/verify/{token}
+  document_id      UUID NOT NULL,
+  requester_id     UUID,
+  signer_id        UUID NOT NULL,
+  token            VARCHAR(64) NOT NULL UNIQUE,
   status           VARCHAR(10) NOT NULL DEFAULT 'valid' CHECK (status IN ('valid', 'revoked')),
-  -- salinan data saat ditandatangani (supaya verifikasi tidak bergantung service lain)
   doc_name         VARCHAR(255) NOT NULL,
   doc_type         VARCHAR(100),
   additional_info  TEXT,
@@ -23,15 +23,47 @@ CREATE TABLE IF NOT EXISTS signatures (
   revoked_at       TIMESTAMPTZ,
   revoke_reason    TEXT
 );
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='signatures' AND column_name='requester_id') THEN
+    ALTER TABLE signatures ADD COLUMN requester_id UUID;
+  END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS idx_signatures_signer ON signatures(signer_id, signed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_signatures_requester ON signatures(requester_id);
+
+CREATE TABLE IF NOT EXISTS signing_requests (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_id       UUID NOT NULL UNIQUE,
+  requester_id      UUID NOT NULL,
+  requester_name    VARCHAR(200) NOT NULL,
+  lecturer_id       UUID NOT NULL,
+  lecturer_name     VARCHAR(200) NOT NULL,
+  lecturer_position VARCHAR(150),
+  doc_name          VARCHAR(255) NOT NULL,
+  doc_type          VARCHAR(100),
+  additional_info   TEXT,
+  field_of_study    VARCHAR(150),
+  original_format   VARCHAR(10),
+  page_count        INT NOT NULL DEFAULT 1,
+  status            VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'signed', 'rejected', 'revoked')),
+  rejection_reason  TEXT,
+  signature_id      UUID REFERENCES signatures(id) ON DELETE SET NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  processed_at      TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_signing_requests_lecturer ON signing_requests(lecturer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_signing_requests_requester ON signing_requests(requester_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS signed_files (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   signature_id UUID NOT NULL REFERENCES signatures(id) ON DELETE CASCADE,
   format       VARCHAR(10) NOT NULL CHECK (format IN ('pdf', 'png', 'pngzip', 'docx', 'zip')),
-  page         INT,                              -- hanya untuk format png
+  page         INT,
   file_path    TEXT NOT NULL,
-  file_hash    CHAR(64) NOT NULL,                -- SHA-256 file hasil
+  file_hash    CHAR(64) NOT NULL,
   size_bytes   BIGINT NOT NULL,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
