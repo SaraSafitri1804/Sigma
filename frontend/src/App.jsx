@@ -60,6 +60,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomeRoute />} />
       <Route path="/verifikasi" element={<Verify />} />
+      <Route path="/verify" element={<Verify />} />
       <Route path="/verify/:token" element={<Verify />} />
       <Route path="/login" element={<GuestOnly><AuthPage initialMode="login" /></GuestOnly>} />
       <Route path="/daftar" element={<GuestOnly><AuthPage initialMode="register" /></GuestOnly>} />

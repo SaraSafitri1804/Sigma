@@ -110,9 +110,10 @@ export default function LecturerDashboard() {
     const inc = incoming || [];
     const norm = (v) => String(v || '').toLowerCase();
     const pending = inc.filter((r) => ['pending', 'menunggu', 'approved'].includes(norm(r.status))).length;
+    const rejected = inc.filter((r) => ['rejected', 'ditolak'].includes(norm(r.status))).length;
     const valid = s.filter((d) => norm(d.status) === 'valid').length;
     const revoked = s.filter((d) => norm(d.status) === 'revoked').length;
-    return { pending, signed: valid + revoked, revoked };
+    return { pending, signed: valid + revoked, rejected, revoked };
   }, [signedList, incoming]);
 
   const pendingItems = useMemo(() => {
@@ -160,7 +161,7 @@ export default function LecturerDashboard() {
         </div>
       )}
 
-      <section aria-label="Statistik dosen" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <section aria-label="Statistik dosen" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
           label="Permintaan Masuk"
           value={stats.pending}
@@ -175,6 +176,13 @@ export default function LecturerDashboard() {
           icon="verified"
           tone="blue"
           loading={!signedList}
+        />
+        <StatCard
+          label="Ditolak"
+          value={stats.rejected}
+          icon="cancel"
+          tone="neutral"
+          loading={!incoming}
         />
         <StatCard
           label="Dicabut"

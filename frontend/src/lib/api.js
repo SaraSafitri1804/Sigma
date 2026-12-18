@@ -128,7 +128,7 @@ export async function hashFile(file) {
 }
 
 const randomToken = () => {
-  const a = new Uint8Array(6);
+  const a = new Uint8Array(12);
   crypto.getRandomValues(a);
   return 'sigma-' + [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
 };
@@ -202,14 +202,25 @@ const mock = {
       status: d.status, token: d.token,
       name: d.name, type: d.type, additional_info: d.additional_info,
       approved_by: d.signer_name, approved_at: d.signed_at, signed_by: d.signer_name,
+      signer_position: d.signer_position,
       field_of_study: d.field_of_study, revoked_at: d.revoked_at,
+      revoke_reason: d.status === 'revoked' ? d.revoke_reason : null,
+      sha256_pdf: d.file_hash,
     };
   },
   async checkFile(token, file) {
     await delay(400);
     const d = store.load().docs.find((x) => x.token === token);
     if (!d) throw new ApiError('Token tidak ditemukan', 404);
-    return { authentic: (await hashFile(file)) === d.file_hash };
+    const uploaded_hash = await hashFile(file);
+    const authentic = uploaded_hash === d.file_hash;
+    return {
+      authentic,
+      status: d.status,
+      uploaded_hash,
+      matched_format: authentic ? 'pdf' : null,
+      matched_page: null,
+    };
   },
 };
 
@@ -258,11 +269,11 @@ const real = {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
-  verify: (token) => request(`/api/verify/${token}`, { auth: false }),
+  verify: (token) => request(`/api/verify/${encodeURIComponent(token)}`, { auth: false }),
   checkFile(token, file) {
     const fd = new FormData();
     fd.append('file', file);
-    return request(`/api/verify/${token}/check-file`, { method: 'POST', body: fd, auth: false });
+    return request(`/api/verify/${encodeURIComponent(token)}/check-file`, { method: 'POST', body: fd, auth: false });
   },
 };
 

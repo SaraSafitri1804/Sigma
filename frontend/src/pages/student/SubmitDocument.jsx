@@ -309,7 +309,8 @@ export default function SubmitDocument() {
             <tbody className="divide-y divide-light-outline-variant">
               {rows.map((d) => {
                 const st = String(d.status || '').toLowerCase();
-                const canDownload = ['signed', 'ditandatangani', 'valid'].includes(st) && (d.signature_id || d.token);
+                const token = d.verify_token || d.token;
+                const canDownload = ['signed', 'ditandatangani', 'valid'].includes(st) && (d.signature_id || token);
                 return (
                   <tr key={d.id} className="hover:bg-light-surface-container-low transition-colors">
                     <td className="py-3.5 px-4">
@@ -330,8 +331,21 @@ export default function SubmitDocument() {
                       <StatusBadge status={d.status} />
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      {canDownload ? (
-                        <DownloadMenu doc={d} onPick={handleDownload} compact />
+                      {canDownload || token ? (
+                        <div className="flex items-center justify-end gap-2">
+                          {token && (
+                            <a
+                              href={`/verify/${token}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="h-8 px-2.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container inline-flex items-center gap-1 font-body text-label-sm"
+                            >
+                              <Icon name="visibility" className="text-title-md" />
+                              <span>Lihat</span>
+                            </a>
+                          )}
+                          {canDownload && <DownloadMenu doc={d} onPick={handleDownload} compact />}
+                        </div>
                       ) : (
                         <span className="font-body text-body-md text-light-on-surface-variant">—</span>
                       )}

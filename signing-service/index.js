@@ -299,7 +299,8 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
 
   // 3. buat PDF bertanda tangan
   const id = crypto.randomUUID();
-  const token = 'sigma-' + crypto.randomBytes(6).toString('hex');
+  // Token acak 96-bit (24 karakter hex) -> tidak mudah ditebak dan tidak menyimpan metadata dokumen
+  const token = 'sigma-' + crypto.randomBytes(12).toString('hex');
   const signedAt = new Date();
   const signerName = user.title ? `${user.full_name}, ${user.title}` : user.full_name;
   const verifyUrl = `${PUBLIC_URL}/verify/${token}`;
@@ -434,26 +435,54 @@ app.get('/:id/download', requireUser, wrap(async (req, res) => {
 }));
 
 /* ------------------------------------------------ internal: dipakai Verification Service */
+function hashesEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const x = a.trim().toLowerCase();
+  const y = b.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(x) || !/^[0-9a-f]{64}$/.test(y)) return false;
+  return crypto.timingSafeEqual(Buffer.from(x, 'hex'), Buffer.from(y, 'hex'));
+}
+
 async function findByToken(token) {
   const { rows } = await pool.query('SELECT * FROM signatures WHERE token = $1', [String(token).slice(0, 64)]);
   return rows[0];
 }
 
+async function resolveVerificationStatus(s) {
+  let status = s.status; // valid | revoked
+  let sha256Pdf = null;
+  try {
+    const { rows } = await pool.query(
+      "SELECT file_path, file_hash FROM signed_files WHERE signature_id = $1 AND format = 'pdf' LIMIT 1",
+      [s.id]
+    );
+    if (rows[0]) {
+      sha256Pdf = rows[0].file_hash.trim();
+      if (status === 'valid') {
+        const buf = await fs.promises.readFile(path.join(STORAGE, s.id, rows[0].file_path));
+        if (!hashesEqual(sha256(buf), sha256Pdf)) status = 'invalid';
+      }
+    } else if (status === 'valid') {
+      status = 'invalid';
+    }
+  } catch {
+    if (status === 'valid') status = 'invalid';
+  }
+  return { status, sha256Pdf };
+}
+
 // GET /internal/verify/:token
 app.get('/internal/verify/:token', requireInternal, wrap(async (req, res) => {
   const s = await findByToken(req.params.token);
-  if (!s) throw httpErr(404, 'Token tidak ditemukan');
-
-  let status = s.status; // valid | revoked
-  if (status === 'valid') {
-    try {
-      const { rows } = await pool.query("SELECT file_path, file_hash FROM signed_files WHERE signature_id = $1 AND format = 'pdf'", [s.id]);
-      const buf = await fs.promises.readFile(path.join(STORAGE, s.id, rows[0].file_path));
-      if (sha256(buf) !== rows[0].file_hash) status = 'invalid';
-    } catch {
-      status = 'invalid';
-    }
+  if (!s) {
+    return res.status(404).json({
+      status: 'invalid',
+      token: String(req.params.token).slice(0, 64),
+      message: 'Token verifikasi tidak dikenali',
+    });
   }
+
+  const { status, sha256Pdf } = await resolveVerificationStatus(s);
   res.json({
     status,
     token: s.token,
@@ -466,17 +495,38 @@ app.get('/internal/verify/:token', requireInternal, wrap(async (req, res) => {
     signer_position: s.signer_position,
     field_of_study: s.field_of_study,
     revoked_at: s.revoked_at,
+    revoke_reason: s.status === 'revoked' ? s.revoke_reason : null,
+    sha256_pdf: sha256Pdf,
   });
 }));
 
 // POST /internal/verify/:token/check  { hash }
 app.post('/internal/verify/:token/check', requireInternal, wrap(async (req, res) => {
   const s = await findByToken(req.params.token);
-  if (!s) throw httpErr(404, 'Token tidak ditemukan');
-  const hash = String(req.body.hash || '').toLowerCase();
+  const hash = String(req.body?.hash || '').trim().toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(hash)) throw httpErr(400, 'Hash tidak valid');
-  const { rows } = await pool.query('SELECT 1 FROM signed_files WHERE signature_id = $1 AND file_hash = $2 LIMIT 1', [s.id, hash]);
-  res.json({ authentic: rows.length > 0 });
+  if (!s) {
+    return res.status(404).json({
+      authentic: false,
+      status: 'invalid',
+      uploaded_hash: hash,
+      message: 'Token verifikasi tidak dikenali',
+    });
+  }
+
+  const { status } = await resolveVerificationStatus(s);
+  const { rows } = await pool.query(
+    'SELECT format, page, file_hash FROM signed_files WHERE signature_id = $1',
+    [s.id]
+  );
+  const match = rows.find((row) => hashesEqual(row.file_hash, hash));
+  res.json({
+    authentic: !!match,
+    status,
+    uploaded_hash: hash,
+    matched_format: match ? match.format : null,
+    matched_page: match ? match.page : null,
+  });
 }));
 
 app.use((err, req, res, next) => {

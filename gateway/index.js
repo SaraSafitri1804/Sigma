@@ -47,8 +47,8 @@ app.use(async (req, res, next) => {
   delete req.headers['x-user-must-change-password'];
   delete req.headers['x-internal-key'];
 
-  // Rute internal antar service tidak boleh lewat gateway
-  if (/^\/api\/[^/]+\/internal(\/|$)/.test(req.path)) {
+  // Rute internal antar service tidak boleh lewat gateway (termasuk variasi slash berulang)
+  if (/(?:^|\/)internal(?:\/|$)/i.test(req.path)) {
     return res.status(404).json({ message: 'Not found' });
   }
 

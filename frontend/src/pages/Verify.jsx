@@ -29,6 +29,14 @@ const BANNER = {
   },
 };
 
+const FORMAT_LABELS = {
+  pdf: 'PDF',
+  png: 'Gambar PNG',
+  pngzip: 'ZIP Gambar',
+  docx: 'Word (.docx)',
+  zip: 'ZIP Semua Format',
+};
+
 function extractToken(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
@@ -46,7 +54,7 @@ export default function Verify() {
   const [networkError, setNetworkError] = useState('');
   const [file, setFile] = useState(null);
   const [checking, setChecking] = useState(false);
-  const [result, setResult] = useState(null); // true | false | null
+  const [checkResult, setCheckResult] = useState(null); // { authentic, status, matched_format, matched_page, uploaded_hash }
   const [checkError, setCheckError] = useState('');
 
   useEffect(() => {
@@ -54,7 +62,7 @@ export default function Verify() {
     setNotFound(false);
     setNetworkError('');
     setFile(null);
-    setResult(null);
+    setCheckResult(null);
     setCheckError('');
     if (!token) return;
 
@@ -74,13 +82,19 @@ export default function Verify() {
     if (!file) return setCheckError('Pilih file yang ingin diperiksa terlebih dahulu.');
     setChecking(true);
     setCheckError('');
-    setResult(null);
+    setCheckResult(null);
     try {
       const r = await docs.checkFile(token, file);
-      setResult(!!r.authentic);
+      setCheckResult({
+        authentic: !!r.authentic,
+        status: r.status || (notFound ? 'invalid' : data?.status || 'invalid'),
+        matched_format: r.matched_format || null,
+        matched_page: r.matched_page || null,
+        uploaded_hash: r.uploaded_hash || null,
+      });
     } catch (e) {
       if (e.status === 404) {
-        setResult(false);
+        setCheckResult({ authentic: false, status: 'invalid', matched_format: null, matched_page: null });
       } else {
         setCheckError(e.message);
       }
@@ -110,6 +124,12 @@ export default function Verify() {
         ]
       : null;
 
+  const matchedLabel = checkResult?.matched_format
+    ? `${FORMAT_LABELS[checkResult.matched_format] || checkResult.matched_format.toUpperCase()}${
+        checkResult.matched_page ? ` (halaman ${checkResult.matched_page})` : ''
+      }`
+    : null;
+
   return (
     <div className="min-h-screen bg-light-primary-container/40 flex flex-col items-center justify-center p-4 sm:p-6">
       <main className="w-full max-w-xl bg-light-surface-container-lowest rounded-md shadow-[0_8px_28px_rgba(11,79,158,0.12)] p-6 flex flex-col gap-5">
@@ -123,7 +143,7 @@ export default function Verify() {
               <span className="font-body text-body-sm text-light-on-surface-variant">Verifikasi Publik Dokumen</span>
             </div>
           </Link>
-          {token && <StatusBadge status={notFound ? 'invalid' : data?.status || 'invalid'} />}
+          {token && (data || notFound) && <StatusBadge status={effectiveStatus} />}
         </header>
 
         {!token ? (
@@ -139,7 +159,7 @@ export default function Verify() {
                 type="text"
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
-                placeholder="Contoh: sigma-9f8a2c41e7b0 atau URL verifikasi"
+                placeholder="Contoh: sigma-9f8a2c41e7b0... atau URL verifikasi"
                 className="flex-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 font-body text-body-md text-light-on-surface focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 focus:outline-none"
                 required
               />
@@ -191,6 +211,11 @@ export default function Verify() {
                         ? `Tanda tangan ini telah dicabut pada ${fmtLong(data.revoked_at)}.`
                         : b.text}
                     </p>
+                    {data?.status === 'revoked' && data.revoke_reason && (
+                      <p className="font-body text-body-sm font-medium mt-0.5">
+                        Alasan pencabutan: {data.revoke_reason}
+                      </p>
+                    )}
                   </div>
                 </section>
 
@@ -202,7 +227,10 @@ export default function Verify() {
                         <tbody className="divide-y divide-light-outline-variant font-body text-body-sm">
                           {rows.map(([label, value], i) => (
                             <tr key={label} className={i % 2 ? 'bg-light-surface-container-low' : ''}>
-                              <th scope="row" className="py-2.5 px-3.5 w-44 border-r border-light-outline-variant font-medium text-light-on-surface-variant align-top">
+                              <th
+                                scope="row"
+                                className="py-2.5 px-3.5 w-44 border-r border-light-outline-variant font-medium text-light-on-surface-variant align-top"
+                              >
                                 {label}
                               </th>
                               <td className={`py-2.5 px-3.5 text-light-on-surface ${i === 0 ? 'font-semibold' : ''}`}>
@@ -228,7 +256,7 @@ export default function Verify() {
                     onDrop={(e) => {
                       e.preventDefault();
                       setFile(e.dataTransfer.files?.[0] || null);
-                      setResult(null);
+                      setCheckResult(null);
                       setCheckError('');
                     }}
                     className="flex flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-brand-blue/40 bg-light-surface-container-lowest px-3 py-5 text-center hover:border-brand-blue transition-colors cursor-pointer"
@@ -246,7 +274,7 @@ export default function Verify() {
                       className="sr-only"
                       onChange={(e) => {
                         setFile(e.target.files?.[0] || null);
-                        setResult(null);
+                        setCheckResult(null);
                         setCheckError('');
                       }}
                     />
@@ -263,24 +291,64 @@ export default function Verify() {
                     </button>
                   </div>
                   {checkError && <p role="alert" className="font-body text-body-sm text-action-red">{checkError}</p>}
-                  {result === true && (
+
+                  {checkResult?.authentic === true && checkResult.status === 'valid' && (
                     <div
                       role="status"
-                      className="rounded bg-status-valid-container text-on-status-valid-container px-3.5 py-2.5 flex items-center gap-2.5 border border-status-valid/30"
+                      className="rounded bg-status-valid-container text-on-status-valid-container px-3.5 py-2.5 flex items-start gap-2.5 border border-status-valid/30"
                     >
-                      <Icon name="verified" className="text-title-md text-status-valid shrink-0" fill />
+                      <Icon name="verified" className="text-title-md text-status-valid shrink-0 mt-0.5" fill />
                       <div className="flex flex-col">
-                        <span className="font-body text-label-sm font-semibold">Berkas asli (hash cocok)</span>
-                        <span className="font-body text-body-sm">Hash SHA-256 sesuai dengan berkas hasil di server.</span>
+                        <span className="font-body text-label-sm font-semibold">
+                          Berkas asli (hash cocok{matchedLabel ? ` — ${matchedLabel}` : ''})
+                        </span>
+                        <span className="font-body text-body-sm">
+                          Hash SHA-256 sesuai dengan berkas hasil yang tersimpan di server.
+                        </span>
                       </div>
                     </div>
                   )}
-                  {result === false && (
+
+                  {checkResult?.authentic === true && checkResult.status === 'revoked' && (
                     <div
                       role="status"
-                      className="rounded bg-status-revoked-container text-on-status-revoked-container px-3.5 py-2.5 flex items-center gap-2.5 border border-status-revoked/30"
+                      className="rounded bg-status-revoked-container text-on-status-revoked-container px-3.5 py-2.5 flex items-start gap-2.5 border border-status-revoked/30"
                     >
-                      <Icon name="gpp_bad" className="text-title-md text-action-red shrink-0" fill />
+                      <Icon name="cancel" className="text-title-md text-action-red shrink-0 mt-0.5" fill />
+                      <div className="flex flex-col">
+                        <span className="font-body text-label-sm font-semibold">
+                          Hash cocok{matchedLabel ? ` (${matchedLabel})` : ''}, tetapi tanda tangan DICABUT
+                        </span>
+                        <span className="font-body text-body-sm">
+                          Berkas sama dengan arsip yang pernah ditandatangani, namun tanda tangan tersebut sudah tidak berlaku.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {checkResult?.authentic === true && checkResult.status === 'invalid' && (
+                    <div
+                      role="status"
+                      className="rounded bg-status-invalid-container text-on-status-invalid-container px-3.5 py-2.5 flex items-start gap-2.5 border border-status-invalid/30"
+                    >
+                      <Icon name="warning" className="text-title-md text-status-invalid shrink-0 mt-0.5" fill />
+                      <div className="flex flex-col">
+                        <span className="font-body text-label-sm font-semibold">
+                          Hash cocok dengan catatan lama, namun status verifikasi Tidak Valid
+                        </span>
+                        <span className="font-body text-body-sm">
+                          Arsip PDF pada server tidak lolos pengecekan keutuhan. Konfirmasikan ke penanda tangan.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {checkResult?.authentic === false && (
+                    <div
+                      role="status"
+                      className="rounded bg-status-revoked-container text-on-status-revoked-container px-3.5 py-2.5 flex items-start gap-2.5 border border-status-revoked/30"
+                    >
+                      <Icon name="gpp_bad" className="text-title-md text-action-red shrink-0 mt-0.5" fill />
                       <div className="flex flex-col">
                         <span className="font-body text-label-sm font-semibold">Berkas tidak cocok</span>
                         <span className="font-body text-body-sm">
@@ -291,14 +359,21 @@ export default function Verify() {
                   )}
                 </section>
 
-                <footer className="pt-3 border-t border-light-outline-variant flex flex-col sm:flex-row items-center justify-between gap-2 text-center">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-light-surface-container-low">
-                    <span className="font-body text-body-sm text-light-on-surface-variant">Token:</span>
-                    <span className="font-mono text-mono-sm text-brand-blue break-all">{data?.token || token}</span>
+                <footer className="pt-3 border-t border-light-outline-variant flex flex-col gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-light-surface-container-low">
+                      <span className="font-body text-body-sm text-light-on-surface-variant">Token:</span>
+                      <span className="font-mono text-mono-sm text-brand-blue break-all">{data?.token || token}</span>
+                    </div>
+                    <Link to="/verifikasi" className="font-body text-label-sm text-brand-blue hover:underline shrink-0">
+                      Periksa token lain
+                    </Link>
                   </div>
-                  <Link to="/verifikasi" className="font-body text-label-sm text-brand-blue hover:underline">
-                    Periksa token lain
-                  </Link>
+                  {data?.sha256_pdf && (
+                    <div className="px-3 py-1.5 rounded bg-light-surface-container-low font-mono text-[11px] text-light-on-surface-variant break-all">
+                      SHA-256 (PDF): {data.sha256_pdf}
+                    </div>
+                  )}
                 </footer>
               </>
             )}

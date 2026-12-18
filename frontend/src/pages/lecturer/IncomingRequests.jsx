@@ -125,8 +125,10 @@ export default function IncomingRequests() {
             >
               <option value="">Semua</option>
               <option value="pending">Menunggu</option>
+              <option value="approved">Diterima</option>
               <option value="signed">Ditandatangani</option>
               <option value="rejected">Ditolak</option>
+              <option value="revoked">Dicabut</option>
             </select>
           </label>
         </div>
@@ -168,7 +170,14 @@ export default function IncomingRequests() {
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center justify-end gap-2">
-                        {isActionable ? (
+                        <button
+                          type="button"
+                          onClick={() => setDetailItem(item)}
+                          className="px-3.5 py-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-sm cursor-pointer"
+                        >
+                          Lihat
+                        </button>
+                        {isActionable && (
                           <>
                             <button
                               type="button"
@@ -185,14 +194,6 @@ export default function IncomingRequests() {
                               Tolak
                             </button>
                           </>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setDetailItem(item)}
-                            className="px-3.5 py-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-sm cursor-pointer"
-                          >
-                            Lihat
-                          </button>
                         )}
                       </div>
                     </td>
@@ -240,7 +241,38 @@ export default function IncomingRequests() {
       )}
 
       {detailItem && (
-        <Modal title="Detail Permintaan" onClose={() => setDetailItem(null)}>
+        <Modal
+          title="Detail Permintaan"
+          onClose={() => setDetailItem(null)}
+          footer={
+            ['pending', 'menunggu', 'approved'].includes(String(detailItem.status || '').toLowerCase()) ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = detailItem;
+                    setDetailItem(null);
+                    setRejectItem(target);
+                  }}
+                  className="px-4 py-2 rounded border border-status-revoked/40 text-action-red hover:bg-status-revoked-container font-body text-label-lg cursor-pointer"
+                >
+                  Tolak
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = detailItem;
+                    setDetailItem(null);
+                    acceptAndSign(target);
+                  }}
+                  className="px-4 py-2 rounded bg-brand-blue text-light-on-primary hover:bg-accent-blue font-body text-label-lg cursor-pointer"
+                >
+                  Terima &amp; Tandatangani
+                </button>
+              </>
+            ) : null
+          }
+        >
           <dl className="flex flex-col gap-3 font-body text-body-sm">
             <div>
               <dt className="text-light-on-surface-variant">Nama Dokumen</dt>
@@ -255,6 +287,16 @@ export default function IncomingRequests() {
               <dd className="text-light-on-surface">
                 {detailItem.doc_type || detailItem.type || '-'} · {detailItem.field_of_study || '-'}
               </dd>
+            </div>
+            <div>
+              <dt className="text-light-on-surface-variant">Jumlah Halaman &amp; Format Asli</dt>
+              <dd className="text-light-on-surface">
+                {detailItem.page_count || 1} halaman ({String(detailItem.original_format || 'pdf').toUpperCase()})
+              </dd>
+            </div>
+            <div>
+              <dt className="text-light-on-surface-variant">Informasi Tambahan</dt>
+              <dd className="text-light-on-surface whitespace-pre-line">{detailItem.additional_info || '-'}</dd>
             </div>
             <div>
               <dt className="text-light-on-surface-variant">Status</dt>

@@ -101,6 +101,7 @@ export default function AllDocuments() {
             >
               <option value="">Semua</option>
               <option value="pending">Menunggu</option>
+              <option value="approved">Diterima</option>
               <option value="signed">Ditandatangani</option>
               <option value="rejected">Ditolak</option>
               <option value="revoked">Dicabut</option>
