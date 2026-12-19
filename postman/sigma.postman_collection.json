@@ -201,6 +201,38 @@
           ]
         },
         {
+          "name": "Ubah Informasi Akun Pengguna (Admin)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/auth/admin/users/{{studentId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Siti Aminah, S.Kom.\",\n  \"email\": \"siti.mahasiswa@kampus.ac.id\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reset Kata Sandi Sementara Pengguna (Admin)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/admin/users/{{studentId}}/reset-password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_password\": \"sandiSementara123\"\n}"
+            }
+          }
+        },
+        {
           "name": "Ubah Peran Pengguna (Admin)",
           "request": {
             "method": "PATCH",
@@ -408,7 +440,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"document_id\": \"{{documentId}}\",\n  \"label\": \"Mengetahui, Kaprodi\",\n  \"page\": 1,\n  \"x\": 0.9,\n  \"y\": 0.85\n}"
+              "raw": "{\n  \"document_id\": \"{{documentId}}\",\n  \"label\": \"Mengetahui, Kaprodi\",\n  \"page\": 1,\n  \"x\": 0.85,\n  \"y\": 0.85,\n  \"qr_page\": 1,\n  \"qr_x\": 0.55,\n  \"qr_y\": 0.85\n}"
             }
           },
           "event": [

@@ -221,6 +221,164 @@ export function ChangeRoleModal({ targetUser, onClose, onDone }) {
   );
 }
 
+export function EditUserModal({ targetUser, onClose, onDone }) {
+  const toast = useToast();
+  const isDosen = targetUser.role === 'dosen';
+  const [form, setForm] = useState({
+    full_name: targetUser.full_name || '',
+    email: targetUser.email || '',
+    title: targetUser.title || '',
+    position: targetUser.position || LECTURER_POSITIONS[0],
+  });
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!form.full_name.trim() || !form.email.trim()) {
+      return toast('Nama lengkap dan email wajib diisi.', 'error');
+    }
+    setBusy(true);
+    try {
+      await adminApi.updateUser(targetUser.id, {
+        full_name: form.full_name.trim(),
+        email: form.email.trim(),
+        ...(isDosen ? { title: form.title.trim() || null, position: form.position } : {}),
+      });
+      toast('Informasi akun diperbarui.');
+      onDone();
+    } catch (err) {
+      toast(err.message, 'error');
+      setBusy(false);
+    }
+  }
+
+  const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
+
+  return (
+    <Modal
+      title="Edit Informasi Akun"
+      onClose={onClose}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-lg cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            form="edit-user-form"
+            disabled={busy}
+            className="px-5 py-2 rounded bg-brand-blue text-light-on-primary hover:bg-accent-blue font-body text-label-lg cursor-pointer disabled:opacity-60"
+          >
+            {busy ? 'Menyimpan…' : 'Simpan'}
+          </button>
+        </>
+      }
+    >
+      <form id="edit-user-form" onSubmit={submit} className="flex flex-col gap-3.5">
+        <label className="flex flex-col gap-1">
+          <span className="font-body text-label-sm text-light-on-surface">Nama Lengkap</span>
+          <input required value={form.full_name} onChange={set('full_name')} className={inputCls} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="font-body text-label-sm text-light-on-surface">Email</span>
+          <input type="email" required value={form.email} onChange={set('email')} className={inputCls} />
+        </label>
+        {isDosen && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-body text-label-sm text-light-on-surface">Gelar</span>
+              <input value={form.title} onChange={set('title')} placeholder="Contoh: M.Kom." className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-body text-label-sm text-light-on-surface">Jabatan</span>
+              <select value={form.position} onChange={set('position')} className={inputCls}>
+                {LECTURER_POSITIONS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+export function ResetPasswordModal({ targetUser, onClose, onDone }) {
+  const toast = useToast();
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (password.length < 6) {
+      return toast('Kata sandi sementara minimal 6 karakter.', 'error');
+    }
+    setBusy(true);
+    try {
+      await adminApi.resetUserPassword(targetUser.id, password);
+      toast('Kata sandi sementara berhasil diatur.');
+      onDone();
+    } catch (err) {
+      toast(err.message, 'error');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Reset Kata Sandi"
+      onClose={onClose}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-lg cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            form="reset-pw-form"
+            disabled={busy}
+            className="px-5 py-2 rounded bg-action-red text-on-action-red hover:bg-light-tertiary-container hover:text-light-on-tertiary-container font-body text-label-lg cursor-pointer disabled:opacity-60"
+          >
+            {busy ? 'Memproses…' : 'Reset Kata Sandi'}
+          </button>
+        </>
+      }
+    >
+      <p className="font-body text-body-sm text-light-on-surface-variant">
+        Pengguna: <strong className="text-light-on-surface">{fullName(targetUser)}</strong> ({targetUser.email})
+      </p>
+      <form id="reset-pw-form" onSubmit={submit} className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1">
+          <span className="font-body text-label-sm text-light-on-surface">Kata Sandi Sementara</span>
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Minimal 6 karakter"
+            className={inputCls}
+          />
+        </label>
+        <p className="font-body text-body-sm text-light-on-surface-variant">
+          Pengguna akan diminta mengganti kata sandi ini saat masuk berikutnya.
+        </p>
+      </form>
+    </Modal>
+  );
+}
+
 export default function ManageUsers() {
   const { user: currentUser } = useAuth();
   const toast = useToast();
@@ -230,6 +388,8 @@ export default function ManageUsers() {
   const [roleFilter, setRoleFilter] = useState('');
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
+  const [editTarget, setEditTarget] = useState(null);
+  const [resetTarget, setResetTarget] = useState(null);
   const [roleTarget, setRoleTarget] = useState(null);
 
   const load = useCallback(() => {
@@ -361,13 +521,31 @@ export default function ManageUsers() {
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex flex-col items-end gap-1">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={blocked}
+                            title={isSelf ? 'Tidak dapat mengubah akun sendiri' : isAdmin ? 'Informasi admin tidak dapat diubah' : 'Edit informasi akun'}
+                            onClick={() => setEditTarget(u)}
+                            className="px-2.5 py-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={blocked}
+                            title={isSelf ? 'Tidak dapat mereset akun sendiri' : isAdmin ? 'Kata sandi admin tidak dapat direset' : 'Reset kata sandi'}
+                            onClick={() => setResetTarget(u)}
+                            className="px-2.5 py-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Reset Sandi
+                          </button>
                           <button
                             type="button"
                             disabled={blocked}
                             title={isSelf ? 'Tidak dapat mengubah akun sendiri' : isAdmin ? 'Peran admin tidak dapat diubah' : 'Ubah peran'}
                             onClick={() => setRoleTarget(u)}
-                            className="px-3 py-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="px-2.5 py-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             Ubah Peran
                           </button>
@@ -376,7 +554,7 @@ export default function ManageUsers() {
                             disabled={blocked}
                             title={isSelf ? 'Tidak dapat mengubah akun sendiri' : isAdmin ? 'Akun admin tidak dapat dinonaktifkan' : undefined}
                             onClick={() => toggleActive(u)}
-                            className={`px-3 py-1.5 rounded border font-body text-label-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                            className={`px-2.5 py-1.5 rounded border font-body text-label-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                               u.is_active === false
                                 ? 'border-status-valid/40 text-status-valid hover:bg-status-valid-container'
                                 : 'border-status-revoked/40 text-action-red hover:bg-status-revoked-container'
@@ -440,6 +618,28 @@ export default function ManageUsers() {
           onClose={() => setRoleTarget(null)}
           onDone={() => {
             setRoleTarget(null);
+            load();
+          }}
+        />
+      )}
+
+      {editTarget && (
+        <EditUserModal
+          targetUser={editTarget}
+          onClose={() => setEditTarget(null)}
+          onDone={() => {
+            setEditTarget(null);
+            load();
+          }}
+        />
+      )}
+
+      {resetTarget && (
+        <ResetPasswordModal
+          targetUser={resetTarget}
+          onClose={() => setResetTarget(null)}
+          onDone={() => {
+            setResetTarget(null);
             load();
           }}
         />

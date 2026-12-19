@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
+import PublicHeader, { PublicFooter } from '../components/PublicHeader';
+import SigmaMark from '../components/SigmaMark';
 import StatusBadge from '../components/StatusBadge';
 import { docs } from '../lib/api';
 import { fmtLong } from '../lib/format';
@@ -110,6 +112,14 @@ export default function Verify() {
     navigate(`/verify/${encodeURIComponent(extracted)}`);
   }
 
+  function goBack() {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/');
+    }
+  }
+
   const effectiveStatus = notFound ? 'invalid' : data?.status || 'invalid';
   const b = BANNER[effectiveStatus] || BANNER.invalid;
   const rows =
@@ -131,19 +141,28 @@ export default function Verify() {
     : null;
 
   return (
-    <div className="min-h-screen bg-light-primary-container/40 flex flex-col items-center justify-center p-4 sm:p-6">
-      <main className="w-full max-w-xl bg-light-surface-container-lowest rounded-md shadow-[0_8px_28px_rgba(11,79,158,0.12)] p-6 flex flex-col gap-5">
-        <header className="flex items-center justify-between gap-3 pb-3 border-b border-light-outline-variant">
+    <div className="min-h-screen bg-light-surface flex flex-col">
+      <PublicHeader />
+      <main className="w-[calc(100%-2rem)] max-w-3xl mx-auto my-8 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm p-6 sm:p-8 flex flex-col gap-5">
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-light-outline-variant">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-md bg-brand-blue text-light-on-primary flex items-center justify-center shrink-0">
-              <Icon name="qr_code_scanner" className="text-title-md" />
-            </div>
+              <SigmaMark className="h-8 w-8 shrink-0" />
             <div className="flex flex-col">
               <span className="font-headline text-headline-sm text-brand-blue leading-tight">SIGMA</span>
               <span className="font-body text-body-sm text-light-on-surface-variant">Verifikasi Publik Dokumen</span>
             </div>
           </Link>
-          {token && (data || notFound) && <StatusBadge status={effectiveStatus} />}
+          <div className="flex items-center gap-2.5">
+            {token && (data || notFound) && <StatusBadge status={effectiveStatus} />}
+            <button
+              type="button"
+              onClick={goBack}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-sm transition-colors cursor-pointer"
+            >
+              <Icon name="arrow_back" className="text-label-lg" />
+              <span>Kembali</span>
+            </button>
+          </div>
         </header>
 
         {!token ? (
@@ -222,25 +241,14 @@ export default function Verify() {
                 {rows && (
                   <section className="flex flex-col gap-2.5">
                     <h2 className="font-headline text-title-md text-brand-blue">Informasi Dokumen</h2>
-                    <div className="w-full overflow-x-auto rounded border border-light-outline-variant">
-                      <table className="w-full text-left border-collapse">
-                        <tbody className="divide-y divide-light-outline-variant font-body text-body-sm">
-                          {rows.map(([label, value], i) => (
-                            <tr key={label} className={i % 2 ? 'bg-light-surface-container-low' : ''}>
-                              <th
-                                scope="row"
-                                className="py-2.5 px-3.5 w-44 border-r border-light-outline-variant font-medium text-light-on-surface-variant align-top"
-                              >
-                                {label}
-                              </th>
-                              <td className={`py-2.5 px-3.5 text-light-on-surface ${i === 0 ? 'font-semibold' : ''}`}>
-                                {value}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <dl className="grid grid-cols-1 gap-4 rounded-lg border border-light-outline-variant bg-light-surface-container-low p-5 sm:grid-cols-2">
+                      {rows.map(([label, value]) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="font-body text-label-sm text-light-on-surface-variant">{label}</dt>
+                          <dd className="mt-1 break-words font-body text-body-md font-semibold text-light-on-surface">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </section>
                 )}
 
@@ -380,6 +388,7 @@ export default function Verify() {
           </>
         )}
       </main>
+      <PublicFooter />
     </div>
   );
 }

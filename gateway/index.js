@@ -21,8 +21,9 @@ const targets = {
   verify: `http://localhost:${process.env.VERIFICATION_PORT || 3005}`,
 };
 
+const fs = require('fs');
 const app = express();
-app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173' }));
+app.use(cors({ origin: process.env.FRONTEND_URL || true }));
 
 app.get('/health', (req, res) => res.json({ service: 'gateway', status: 'ok' }));
 
@@ -46,6 +47,9 @@ app.use(async (req, res, next) => {
   delete req.headers['x-user-role'];
   delete req.headers['x-user-must-change-password'];
   delete req.headers['x-internal-key'];
+
+  // Rute frontend statis & SPA tidak memerlukan token API
+  if (!req.path.startsWith('/api/')) return next();
 
   // Rute internal antar service tidak boleh lewat gateway (termasuk variasi slash berulang)
   if (/(?:^|\/)internal(?:\/|$)/i.test(req.path)) {
@@ -119,6 +123,24 @@ app.use(proxy('/api/documents', targets.documents, { '^/api/documents': '' }));
 app.use(proxy('/api/signatures', targets.signatures, { '^/api/signatures': '' }));
 app.use(proxy('/api/verify', targets.verify, { '^/api/verify': '' }));
 
-app.use((req, res) => res.status(404).json({ message: 'Endpoint tidak ditemukan' }));
+app.use('/api', (req, res) => res.status(404).json({ message: 'Endpoint tidak ditemukan' }));
 
-app.listen(PORT, () => console.log(`[gateway] jalan di http://localhost:${PORT}`));
+const distDir = path.join(__dirname, '..', 'frontend', 'dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get('*', (req, res) => res.sendFile(path.join(distDir, 'index.html')));
+} else {
+  app.use((req, res) => res.status(404).json({ message: 'Frontend belum dibangun. Jalankan npm run build.' }));
+}
+
+function start() {
+  return new Promise((resolve) => {
+    const server = app.listen(PORT, '0.0.0.0', () => {
+      console.log(`[gateway] jalan di http://0.0.0.0:${PORT}`);
+      resolve(server);
+    });
+  });
+}
+
+if (require.main === module) start();
+module.exports = { app, start };

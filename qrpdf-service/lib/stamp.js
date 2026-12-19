@@ -109,6 +109,69 @@ async function stampSignature(pdf, { signatureBuf, qrBuf, label, signerName, sig
     });
 }
 
+async function stampSignatureOnly(pdf, { signatureBuf, label, signerName, signerPosition, page, x, y }) {
+  const pages = pdf.getPages();
+  const pg = pages[Math.min(Math.max(1, page), pages.length) - 1];
+  const { width: W, height: H } = pg.getSize();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const sigImg = await embedImage(pdf, signatureBuf);
+
+  const s = W / 595;
+  const boxW = 148 * s, boxH = 92 * s, pad = 4 * s;
+  const left = Math.min(1, Math.max(0, x)) * (W - boxW);
+  const top = Math.min(1, Math.max(0, y)) * (H - boxH);
+  const bottom = H - top - boxH;
+
+  pg.drawText(truncate(label || 'Mengetahui', bold, 9 * s, boxW - 2 * pad), {
+    x: left + pad, y: bottom + boxH - 11 * s, size: 9 * s, font: bold, color: rgb(0, 0, 0),
+  });
+
+  const areaW = boxW - 2 * pad;
+  const areaH = 50 * s;
+  const areaY = bottom + 24 * s;
+  const ratio = Math.min(areaW / sigImg.width, areaH / sigImg.height);
+  const sw = sigImg.width * ratio, sh = sigImg.height * ratio;
+  pg.drawImage(sigImg, { x: left + pad + (areaW - sw) / 2, y: areaY + (areaH - sh) / 2, width: sw, height: sh });
+
+  pg.drawText(truncate(signerName, bold, 8 * s, boxW - 2 * pad), {
+    x: left + pad, y: bottom + 13 * s, size: 8 * s, font: bold, color: rgb(0, 0, 0),
+  });
+  if (signerPosition) {
+    pg.drawText(truncate(signerPosition, font, 7.5 * s, boxW - 2 * pad), {
+      x: left + pad, y: bottom + 4 * s, size: 7.5 * s, font, color: GRAY,
+    });
+  }
+}
+
+async function stampQrOnly(pdf, { qrBuf, page, x, y }) {
+  const pages = pdf.getPages();
+  const pg = pages[Math.min(Math.max(1, page), pages.length) - 1];
+  const { width: W, height: H } = pg.getSize();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const qrImg = await pdf.embedPng(qrBuf);
+
+  const s = W / 595;
+  const boxW = 76 * s, boxH = 84 * s, pad = 4 * s;
+  const left = Math.min(1, Math.max(0, x)) * (W - boxW);
+  const top = Math.min(1, Math.max(0, y)) * (H - boxH);
+  const bottom = H - top - boxH;
+
+  const qrSize = boxW - 2 * pad;
+  pg.drawImage(qrImg, { x: left + pad, y: bottom + boxH - pad - qrSize, width: qrSize, height: qrSize });
+
+  const caption = 'Verifikasi SIGMA';
+  const cSize = 6.5 * s;
+  const cw = font.widthOfTextAtSize(caption, cSize);
+  pg.drawText(caption, {
+    x: left + (boxW - cw) / 2,
+    y: bottom + 3 * s,
+    size: cSize,
+    font,
+    color: GRAY,
+  });
+}
+
 async function addDescriptionPage(pdf, { rows, verifyUrl, token, qrBuf }) {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -116,7 +179,7 @@ async function addDescriptionPage(pdf, { rows, verifyUrl, token, qrBuf }) {
   const W = 595.28, H = 841.89, M = 50;
   const page = pdf.addPage([W, H]);
 
-  page.drawText('Description of The Signed Document', { x: M, y: H - M - 12, size: 15, font: bold, color: BLUE });
+  page.drawText('Informasi Dokumen', { x: M, y: H - M - 12, size: 15, font: bold, color: BLUE });
   page.drawLine({ start: { x: M, y: H - M - 22 }, end: { x: W - M, y: H - M - 22 }, thickness: 1.5, color: BLUE });
 
   const cols = [34, 150, W - 2 * M - 34 - 150];
@@ -129,7 +192,7 @@ async function addDescriptionPage(pdf, { rows, verifyUrl, token, qrBuf }) {
   // header
   const hh = 22;
   let cx = M;
-  ['No', 'Label', 'Description'].forEach((t, i) => {
+  ['No', 'Informasi', 'Keterangan'].forEach((t, i) => {
     cell(cx, cols[i], hh, rgb(0.9, 0.93, 0.97));
     page.drawText(t, { x: cx + padX, y: y - 15, size, font: bold });
     cx += cols[i];
@@ -167,7 +230,7 @@ async function addDescriptionPage(pdf, { rows, verifyUrl, token, qrBuf }) {
 
 /**
  * Membuat PDF bertanda tangan.
- * f: { pdfBuf, signatureBuf, label, page, x, y, verifyUrl, token, signerName, signerPosition,
+ * f: { pdfBuf, signatureBuf, label, page, x, y, qrPage, qrX, qrY, verifyUrl, token, signerName, signerPosition,
  *      signedAt, name, type, additionalInfo, fieldOfStudy }
  */
 async function renderSignedPdf(f) {
@@ -181,19 +244,24 @@ async function renderSignedPdf(f) {
     type: 'png', width: 420, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#FFFFFF' },
   });
 
-  await stampSignature(pdf, { ...f, qrBuf });
+  const hasSeparateQr = typeof f.qrX === 'number' && !Number.isNaN(f.qrX) && typeof f.qrY === 'number' && !Number.isNaN(f.qrY);
+  if (hasSeparateQr) {
+    await stampSignatureOnly(pdf, f);
+    await stampQrOnly(pdf, { qrBuf, page: f.qrPage || f.page, x: f.qrX, y: f.qrY });
+  } else {
+    await stampSignature(pdf, { ...f, qrBuf });
+  }
 
   const when = fmtLong(f.signedAt);
   await addDescriptionPage(pdf, {
     qrBuf, verifyUrl: f.verifyUrl, token: f.token,
     rows: [
-      ['Name of Document', f.name],
-      ['Type of Documents', f.type],
-      ['Additional Information', f.additionalInfo || '-'],
-      ['Approved By', f.signerName],
-      ['Approved At', when],
-      ['Signed By', f.signerName],
-      ['Field of Study', f.fieldOfStudy],
+      ['Nama Dokumen', f.name],
+      ['Jenis Dokumen', f.type],
+      ['Informasi Tambahan', f.additionalInfo || '-'],
+      ['Penanda Tangan', f.signerName],
+      ['Tanggal Ditandatangani', when],
+      ['Bidang Studi', f.fieldOfStudy],
     ],
   });
 

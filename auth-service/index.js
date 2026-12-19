@@ -479,6 +479,97 @@ app.patch(
   })
 );
 
+// PATCH /admin/users/:id  -> ubah informasi akun pengguna (nama, email, serta gelar/jabatan dosen)
+app.patch(
+  '/admin/users/:id',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const targetId = req.params.id;
+    if (!UUID.test(targetId)) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+    if (targetId === req.userId) {
+      return res.status(403).json({ message: 'Admin tidak dapat mengubah akunnya sendiri dari menu ini' });
+    }
+
+    const found = await pool.query('SELECT * FROM users WHERE id = $1', [targetId]);
+    const target = found.rows[0];
+    if (!target) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+    if (target.role === 'admin') {
+      return res.status(403).json({ message: 'Informasi akun admin tidak dapat diubah' });
+    }
+
+    const { full_name, email, title, position } = req.body || {};
+    const nextName = full_name !== undefined ? String(full_name).trim() : target.full_name;
+    const nextEmail = email !== undefined ? String(email).toLowerCase().trim() : target.email;
+
+    if (!nextName) {
+      return res.status(400).json({ message: 'Nama lengkap wajib diisi' });
+    }
+    if (!nextEmail || !/^\S+@\S+\.\S+$/.test(nextEmail)) {
+      return res.status(400).json({ message: 'Format email tidak valid' });
+    }
+
+    const nextTitle =
+      target.role === 'dosen'
+        ? title !== undefined
+          ? String(title || '').trim() || null
+          : target.title
+        : null;
+    const nextPosition =
+      target.role === 'dosen'
+        ? position !== undefined
+          ? String(position || '').trim() || 'Dosen'
+          : target.position || 'Dosen'
+        : null;
+
+    try {
+      const { rows } = await pool.query(
+        `UPDATE users SET full_name = $2, email = $3, title = $4, position = $5, updated_at = NOW()
+         WHERE id = $1 RETURNING *`,
+        [targetId, nextName, nextEmail, nextTitle, nextPosition]
+      );
+      res.json(publicUser(rows[0]));
+    } catch (err) {
+      if (err.code === '23505') return res.status(409).json({ message: 'Email sudah terdaftar' });
+      throw err;
+    }
+  })
+);
+
+// POST /admin/users/:id/reset-password  -> atur ulang kata sandi sementara pengguna
+app.post(
+  '/admin/users/:id/reset-password',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const targetId = req.params.id;
+    if (!UUID.test(targetId)) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+    if (targetId === req.userId) {
+      return res.status(403).json({ message: 'Admin tidak dapat mereset kata sandi akunnya sendiri dari menu ini' });
+    }
+
+    const found = await pool.query('SELECT * FROM users WHERE id = $1', [targetId]);
+    const target = found.rows[0];
+    if (!target) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+    if (target.role === 'admin') {
+      return res.status(403).json({ message: 'Kata sandi akun admin tidak dapat direset' });
+    }
+
+    const { new_password } = req.body || {};
+    if (!new_password || String(new_password).length < 6) {
+      return res.status(400).json({ message: 'Kata sandi sementara minimal 6 karakter' });
+    }
+
+    const hash = await bcrypt.hash(String(new_password), 10);
+    const { rows } = await pool.query(
+      `UPDATE users SET password_hash = $2, must_change_password = TRUE, updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [targetId, hash]
+    );
+    res.json({ message: 'Kata sandi sementara berhasil diatur', user: publicUser(rows[0]) });
+  })
+);
+
 // ---------- routes internal (antar service, bukan untuk publik) ----------
 // GET /internal/users/:id  -> profil & status aktif pengguna untuk Gateway / Service lain
 app.get(
@@ -521,13 +612,37 @@ app.use((err, req, res, next) => {
 });
 
 // ---------- start ----------
-(async () => {
+async function start() {
   try {
     await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
-    app.listen(PORT, () => console.log(`[auth-service] jalan di http://localhost:${PORT}`));
+    if (pool.isMock) {
+      const adminEmail = (process.env.ADMIN_EMAIL || 'admin@sigma.ac.id').toLowerCase().trim();
+      const adminName = (process.env.ADMIN_NAME || 'Administrator SIGMA').trim();
+      const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+      const existing = await pool.query("SELECT id, email FROM users WHERE role = 'admin' LIMIT 1");
+      if (!existing.rows[0]) {
+        const hash = await bcrypt.hash(adminPassword, 10);
+        await pool.query(
+          `INSERT INTO users (full_name, title, position, email, password_hash, role, is_active, must_change_password)
+           VALUES ($1, NULL, 'Administrator', $2, $3, 'admin', TRUE, FALSE)
+           RETURNING id, full_name, email, role`,
+          [adminName, adminEmail, hash]
+        );
+        console.log(`[auth-service] Mock DB admin seeded: ${adminEmail} / ${adminPassword}`);
+      }
+    }
+    return await new Promise((resolve) => {
+      const server = app.listen(PORT, '127.0.0.1', () => {
+        console.log(`[auth-service] jalan di http://localhost:${PORT}`);
+        resolve(server);
+      });
+    });
   } catch (err) {
     console.error('[auth-service] gagal konek / siapkan database:', err.message);
     console.error('Pastikan PostgreSQL jalan, auth_db sudah dibuat, dan .env benar.');
     process.exit(1);
   }
-})();
+}
+
+if (require.main === module) start();
+module.exports = { app, start };

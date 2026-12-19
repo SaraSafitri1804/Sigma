@@ -20,16 +20,24 @@ CREATE TABLE IF NOT EXISTS signatures (
   qr_page          INT NOT NULL DEFAULT 1,
   qr_x             REAL NOT NULL,
   qr_y             REAL NOT NULL,
+  sig_x            REAL,
+  sig_y            REAL,
   signed_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   revoked_at       TIMESTAMPTZ,
   revoke_reason    TEXT
 );
 
--- Migrasi aman untuk kolom requester_id pada tabel signatures lama.
+-- Migrasi aman untuk kolom requester_id, sig_x, sig_y pada tabel signatures lama.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='signatures' AND column_name='requester_id') THEN
     ALTER TABLE signatures ADD COLUMN requester_id UUID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='signatures' AND column_name='sig_x') THEN
+    ALTER TABLE signatures ADD COLUMN sig_x REAL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='signatures' AND column_name='sig_y') THEN
+    ALTER TABLE signatures ADD COLUMN sig_y REAL;
   END IF;
 END $$;
 

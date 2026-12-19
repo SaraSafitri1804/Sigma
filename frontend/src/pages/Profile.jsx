@@ -115,9 +115,9 @@ export default function Profile() {
     <>
       <PageHeader title="Profil" subtitle="Informasi akun dan pengaturan keamanan Anda." />
 
-      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Kartu Identitas */}
-        <section className={`${card} flex flex-col gap-5`}>
+          <section className={`${card} lg:col-span-8 lg:row-span-2 flex flex-col gap-5`}>
           <div className="flex flex-col sm:flex-row items-center gap-5 pb-5 border-b border-light-outline-variant">
             <Avatar user={user} className="w-16 h-16 text-headline-md" />
             <div className="flex flex-col text-center sm:text-left gap-0.5">
@@ -187,10 +187,10 @@ export default function Profile() {
 
         {/* Kartu Gambar Tanda Tangan (khusus Dosen / penanda tangan) */}
         {(isDosen || isLegacyNoRole) && (
-          <section className={`${card} flex flex-col gap-4`}>
+            <section className={`${card} lg:col-span-4 flex flex-col gap-4`}>
             <h2 className="font-headline text-headline-sm text-light-on-surface">Gambar Tanda Tangan</h2>
-            <div className="flex flex-col sm:flex-row items-center gap-6">
-              <div className="w-full sm:w-64 h-36 rounded-md border border-light-outline-variant bg-light-surface-container-low p-4 flex items-center justify-center">
+              <div className="flex flex-col gap-4">
+                <div className="w-full h-36 rounded-md border border-light-outline-variant bg-light-surface-container-low p-4 flex items-center justify-center">
                 {sigUrl ? (
                   <img
                     src={sigUrl}
@@ -206,7 +206,7 @@ export default function Profile() {
               </div>
               <div className="flex flex-col gap-2 items-start">
                 <label
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded border border-brand-blue text-brand-blue hover:bg-light-primary-container/30 transition-colors cursor-pointer font-body text-label-lg ${
+                    className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border border-brand-blue text-brand-blue hover:bg-light-primary-container/30 transition-colors cursor-pointer font-body text-label-lg ${
                     uploading ? 'opacity-60 pointer-events-none' : ''
                   }`}
                 >
@@ -221,10 +221,10 @@ export default function Profile() {
         )}
 
         {/* Kartu Ubah Kata Sandi */}
-        <section className={`${card} flex flex-col gap-4`}>
+          <section className={`${card} lg:col-span-4 flex flex-col gap-4`}>
           <h2 className="font-headline text-headline-sm text-light-on-surface">Ubah Kata Sandi</h2>
           <form onSubmit={savePassword} className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
               <label className="flex flex-col gap-1.5">
                 <span className="font-body text-label-sm text-light-on-surface">Kata Sandi Lama</span>
                 <input

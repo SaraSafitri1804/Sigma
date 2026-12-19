@@ -78,6 +78,7 @@ export default function LecturerDashboard() {
   const [signedList, setSignedList] = useState(null);
   const [incoming, setIncoming] = useState(null);
   const [rejectItem, setRejectItem] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -161,7 +162,7 @@ export default function LecturerDashboard() {
         </div>
       )}
 
-      <section aria-label="Statistik dosen" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <section aria-label="Statistik dosen" className="sigma-summary-strip">
         <StatCard
           label="Permintaan Masuk"
           value={stats.pending}
@@ -193,93 +194,53 @@ export default function LecturerDashboard() {
         />
       </section>
 
-      <section className={`${card} p-6 flex flex-col gap-4`}>
-        <header className="flex items-center justify-between gap-4">
-          <h2 className="font-headline text-headline-sm text-light-on-surface">Permintaan Masuk Terbaru</h2>
-          <Link to="/permintaan-masuk" className="font-body text-label-sm text-brand-blue hover:underline shrink-0">
-            Lihat semua
-          </Link>
-        </header>
-
-        <div className="w-full overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-light-outline-variant bg-light-surface-container-low">
-                {['Nama Dokumen', 'Pengaju', 'Tanggal', 'Status'].map((h) => (
-                  <th key={h} scope="col" className="py-3.5 px-4 font-body text-label-sm text-light-on-surface-variant whitespace-nowrap">
-                    {h}
-                  </th>
-                ))}
-                <th scope="col" className="py-3.5 px-4 font-body text-label-sm text-light-on-surface-variant text-right">
-                  Aksi
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-light-outline-variant">
-              {pendingItems.slice(0, 5).map((item) => (
-                <tr key={item.id} className="hover:bg-light-surface-container-low transition-colors">
-                  <td className="py-3.5 px-4 font-body text-body-md font-medium text-light-on-surface">
-                    {item.doc_name || item.name}
-                  </td>
-                  <td className="py-3.5 px-4 font-body text-body-md text-light-on-surface-variant">
-                    {item.student_name || item.requester_name || '-'}
-                  </td>
-                  <td className="py-3.5 px-4 font-body text-body-md text-light-on-surface-variant tabular-nums whitespace-nowrap">
-                    {fmtDate(item.created_at)}
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <StatusBadge status={item.status} />
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate(`/tanda-tangani?requestId=${encodeURIComponent(item.id)}&docId=${encodeURIComponent(item.document_id)}`, {
-                            state: { request: item },
-                          })
-                        }
-                        className="px-3 py-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-sm cursor-pointer"
-                      >
-                        Tinjau
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleAcceptAndSign(item)}
-                        className="px-3 py-1.5 rounded bg-brand-blue text-light-on-primary hover:bg-accent-blue font-body text-label-sm cursor-pointer"
-                      >
-                        Tandatangani
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRejectItem(item)}
-                        className="px-3 py-1.5 rounded border border-status-revoked/40 text-action-red hover:bg-status-revoked-container font-body text-label-sm cursor-pointer"
-                      >
-                        Tolak
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {incoming && pendingItems.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="py-8 px-4 text-center font-body text-body-sm text-light-on-surface-variant">
-                    Tidak ada permintaan masuk yang menunggu diproses.
-                  </td>
-                </tr>
-              )}
-              {!incoming && (
-                <tr>
-                  <td colSpan={5} className="py-8 px-4 text-center font-body text-body-sm text-light-on-surface-variant">
-                    Memuat permintaan…
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-5 flex flex-col gap-3">
+          <header className="flex items-center justify-between gap-3">
+            <h2 className="font-headline text-headline-sm text-light-on-surface">Permintaan Masuk</h2>
+            <Link to="/permintaan-masuk" className="text-label-sm text-brand-blue hover:underline">Lihat semua</Link>
+          </header>
+          {!incoming && <p className="rounded-lg bg-white p-5 text-body-md">Memuat permintaan…</p>}
+          {incoming && !pendingItems.length && <p className="rounded-lg bg-white p-5 text-body-md text-light-on-surface-variant">Tidak ada permintaan yang menunggu.</p>}
+          {pendingItems.slice(0, 5).map((item) => {
+            const active = (pendingItems.find((row) => row.id === selectedId) || pendingItems[0])?.id === item.id;
+            return (
+              <button key={item.id} type="button" aria-pressed={active} onClick={() => setSelectedId(item.id)}
+                className={`rounded-lg border p-4 text-left ${active ? 'bg-brand-blue border-brand-blue text-white' : 'bg-white border-light-outline-variant text-light-on-surface hover:bg-light-primary-container'}`}>
+                <div className="flex items-start gap-3">
+                  <Icon name="description" className="text-headline-md shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-title-md break-words">{item.doc_name || item.name}</p>
+                    <p className="text-body-sm mt-1">{item.student_name || item.requester_name || '—'}</p>
+                    <p className="text-label-sm mt-2">{fmtDate(item.created_at)}</p>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </section>
+        {pendingItems.length > 0 && <section className="lg:col-span-7 rounded-lg border border-light-outline-variant bg-white p-6 shadow-sm">
+          <h2 className="font-headline text-headline-sm text-light-on-surface">Detail Permintaan</h2>
+          {(() => {
+            const item = pendingItems.slice(0, 5).find((row) => row.id === selectedId) || pendingItems[0];
+            return item ? (
+              <div className="mt-5 flex flex-col gap-5">
+                <h3 className="text-headline-md">{item.doc_name || item.name}</h3>
+                <StatusBadge status={item.status} />
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-light-outline-variant pt-4">
+                  <div><dt className="text-label-sm text-light-on-surface-variant">Pengaju</dt><dd>{item.student_name || item.requester_name || '—'}</dd></div>
+                  <div><dt className="text-label-sm text-light-on-surface-variant">Tanggal</dt><dd>{fmtDate(item.created_at)}</dd></div>
+                </dl>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => navigate(`/tanda-tangani?requestId=${encodeURIComponent(item.id)}&docId=${encodeURIComponent(item.document_id)}`, { state: { request: item } })} className="rounded-full border border-light-outline-variant px-4 py-2 text-label-lg">Tinjau</button>
+                  <button type="button" onClick={() => handleAcceptAndSign(item)} className="rounded-full bg-brand-blue px-4 py-2 text-label-lg text-white">Tandatangani</button>
+                  <button type="button" onClick={() => setRejectItem(item)} className="rounded-full border border-status-revoked/40 px-4 py-2 text-label-lg text-action-red">Tolak</button>
+                </div>
+              </div>
+            ) : <p className="mt-4 text-body-md text-light-on-surface-variant">Pilih permintaan untuk melihat detail.</p>;
+          })()}
+        </section>}
+      </div>
       {rejectItem && (
         <RejectRequestModal
           reqItem={rejectItem}

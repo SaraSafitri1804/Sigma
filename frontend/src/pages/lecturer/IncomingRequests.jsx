@@ -5,6 +5,7 @@ import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
 import Pagination from '../../components/Pagination';
 import Modal from '../../components/Modal';
+import DocumentPreview from '../../components/DocumentPreview';
 import Icon from '../../components/Icon';
 import { useToast } from '../../components/Toast';
 import { requestsApi } from '../../lib/api';
@@ -92,7 +93,7 @@ export default function IncomingRequests() {
         </div>
       )}
 
-      <section aria-label="Ringkasan permintaan masuk" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <section aria-label="Ringkasan permintaan masuk" className="sigma-summary-strip">
         <StatCard label="Menunggu" value={stats.pending} icon="schedule" tone="secondary" loading={!list} />
         <StatCard label="Ditandatangani" value={stats.signed} icon="verified" tone="blue" loading={!list} />
         <StatCard label="Ditolak" value={stats.rejected} icon="cancel" tone="red" loading={!list} />
@@ -243,6 +244,7 @@ export default function IncomingRequests() {
       {detailItem && (
         <Modal
           title="Detail Permintaan"
+          maxWidth="max-w-3xl"
           onClose={() => setDetailItem(null)}
           footer={
             ['pending', 'menunggu', 'approved'].includes(String(detailItem.status || '').toLowerCase()) ? (
@@ -273,44 +275,49 @@ export default function IncomingRequests() {
             ) : null
           }
         >
-          <dl className="flex flex-col gap-3 font-body text-body-sm">
-            <div>
-              <dt className="text-light-on-surface-variant">Nama Dokumen</dt>
-              <dd className="text-light-on-surface font-medium">{detailItem.doc_name || detailItem.name}</dd>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <div className="md:col-span-7">
+              <DocumentPreview docId={detailItem.document_id} pageCount={detailItem.page_count} />
             </div>
-            <div>
-              <dt className="text-light-on-surface-variant">Pengaju</dt>
-              <dd className="text-light-on-surface">{detailItem.student_name || detailItem.requester_name || '-'}</dd>
-            </div>
-            <div>
-              <dt className="text-light-on-surface-variant">Jenis &amp; Bidang Studi</dt>
-              <dd className="text-light-on-surface">
-                {detailItem.doc_type || detailItem.type || '-'} · {detailItem.field_of_study || '-'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-light-on-surface-variant">Jumlah Halaman &amp; Format Asli</dt>
-              <dd className="text-light-on-surface">
-                {detailItem.page_count || 1} halaman ({String(detailItem.original_format || 'pdf').toUpperCase()})
-              </dd>
-            </div>
-            <div>
-              <dt className="text-light-on-surface-variant">Informasi Tambahan</dt>
-              <dd className="text-light-on-surface whitespace-pre-line">{detailItem.additional_info || '-'}</dd>
-            </div>
-            <div>
-              <dt className="text-light-on-surface-variant">Status</dt>
-              <dd className="mt-1">
-                <StatusBadge status={detailItem.status} />
-              </dd>
-            </div>
-            {detailItem.rejection_reason && (
+            <dl className="md:col-span-5 flex flex-col gap-3 font-body text-body-sm">
               <div>
-                <dt className="text-light-on-surface-variant">Alasan Penolakan</dt>
-                <dd className="text-action-red">{detailItem.rejection_reason}</dd>
+                <dt className="text-light-on-surface-variant">Nama Dokumen</dt>
+                <dd className="text-light-on-surface font-medium">{detailItem.doc_name || detailItem.name}</dd>
               </div>
-            )}
-          </dl>
+              <div>
+                <dt className="text-light-on-surface-variant">Pengaju</dt>
+                <dd className="text-light-on-surface">{detailItem.student_name || detailItem.requester_name || '-'}</dd>
+              </div>
+              <div>
+                <dt className="text-light-on-surface-variant">Jenis &amp; Bidang Studi</dt>
+                <dd className="text-light-on-surface">
+                  {detailItem.doc_type || detailItem.type || '-'} · {detailItem.field_of_study || '-'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-light-on-surface-variant">Jumlah Halaman &amp; Format Asli</dt>
+                <dd className="text-light-on-surface">
+                  {detailItem.page_count || 1} halaman ({String(detailItem.original_format || 'pdf').toUpperCase()})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-light-on-surface-variant">Informasi Tambahan</dt>
+                <dd className="text-light-on-surface whitespace-pre-line">{detailItem.additional_info || '-'}</dd>
+              </div>
+              <div>
+                <dt className="text-light-on-surface-variant">Status</dt>
+                <dd className="mt-1">
+                  <StatusBadge status={detailItem.status} />
+                </dd>
+              </div>
+              {detailItem.rejection_reason && (
+                <div>
+                  <dt className="text-light-on-surface-variant">Alasan Penolakan</dt>
+                  <dd className="text-action-red">{detailItem.rejection_reason}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
         </Modal>
       )}
     </>

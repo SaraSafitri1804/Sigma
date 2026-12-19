@@ -10,11 +10,17 @@ export const publicUrl = () =>
   (import.meta.env.VITE_PUBLIC_URL || window.location.origin).replace(/\/$/, '');
 export const verifyUrl = (token) => `${publicUrl()}/verify/${token}`;
 
-/* ---------------------------------------------------------------- token */
+/* ---------------------------------------------------------------- token (per-tab sessionStorage) */
 const TOKEN_KEY = 'sigma_token';
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t) => localStorage.setItem(TOKEN_KEY, t);
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
+export const setToken = (t) => {
+  localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.setItem(TOKEN_KEY, t);
+};
+export const clearToken = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
+};
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -87,27 +93,174 @@ export const auth = {
 
 /* ----------------------------------------------------------------- admin & workflow endpoints */
 export const adminApi = {
-  users: (q = '', role = '') => {
+  users: async (q = '', role = '') => {
+    if (USE_MOCK) {
+      await delay(120);
+      const needle = q.trim().toLowerCase();
+      return store.load().users.filter((u) => {
+        if (role && u.role !== role) return false;
+        if (needle && !u.full_name.toLowerCase().includes(needle) && !u.email.toLowerCase().includes(needle)) return false;
+        return true;
+      });
+    }
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     if (role) params.set('role', role);
     const qs = params.toString();
     return request(`/api/auth/admin/users${qs ? `?${qs}` : ''}`);
   },
-  createLecturer: (data) => request('/api/auth/admin/users', { method: 'POST', json: data }),
-  updateUserRole: (id, data) => request(`/api/auth/admin/users/${id}/role`, { method: 'PATCH', json: data }),
-  updateUserStatus: (id, is_active) => request(`/api/auth/admin/users/${id}/status`, { method: 'PATCH', json: { is_active } }),
-  documents: () => request('/api/documents/admin/all'),
+  createLecturer: async (data) => {
+    if (USE_MOCK) {
+      await delay(150);
+      const state = store.load();
+      const created = {
+        id: `u-dosen-${Date.now()}`,
+        full_name: data.full_name,
+        title: data.title || null,
+        position: data.position || 'Dosen',
+        email: data.email,
+        role: 'dosen',
+        is_active: true,
+        must_change_password: true,
+        has_signature: false,
+      };
+      state.users.unshift(created);
+      store.save(state);
+      return created;
+    }
+    return request('/api/auth/admin/users', { method: 'POST', json: data });
+  },
+  updateUser: async (id, data) => {
+    if (USE_MOCK) {
+      await delay(150);
+      const state = store.load();
+      const u = state.users.find((x) => x.id === id);
+      if (!u) throw new ApiError('Pengguna tidak ditemukan', 404);
+      Object.assign(u, {
+        full_name: data.full_name ?? u.full_name,
+        email: data.email ?? u.email,
+        title: u.role === 'dosen' ? (data.title ?? u.title) : null,
+        position: u.role === 'dosen' ? (data.position ?? u.position) : null,
+      });
+      store.save(state);
+      return u;
+    }
+    return request(`/api/auth/admin/users/${id}`, { method: 'PATCH', json: data });
+  },
+  resetUserPassword: async (id, new_password) => {
+    if (USE_MOCK) {
+      await delay(150);
+      const state = store.load();
+      const u = state.users.find((x) => x.id === id);
+      if (!u) throw new ApiError('Pengguna tidak ditemukan', 404);
+      if (!new_password || new_password.length < 6) throw new ApiError('Kata sandi minimal 6 karakter', 400);
+      u.must_change_password = true;
+      store.save(state);
+      return { message: 'Kata sandi sementara berhasil diatur', user: u };
+    }
+    return request(`/api/auth/admin/users/${id}/reset-password`, { method: 'POST', json: { new_password } });
+  },
+  updateUserRole: async (id, data) => {
+    if (USE_MOCK) {
+      await delay(150);
+      const state = store.load();
+      const u = state.users.find((x) => x.id === id);
+      if (!u) throw new ApiError('Pengguna tidak ditemukan', 404);
+      u.role = data.role;
+      u.title = data.role === 'dosen' ? data.title || null : null;
+      u.position = data.role === 'dosen' ? data.position || 'Dosen' : null;
+      store.save(state);
+      return u;
+    }
+    return request(`/api/auth/admin/users/${id}/role`, { method: 'PATCH', json: data });
+  },
+  updateUserStatus: async (id, is_active) => {
+    if (USE_MOCK) {
+      await delay(150);
+      const state = store.load();
+      const u = state.users.find((x) => x.id === id);
+      if (!u) throw new ApiError('Pengguna tidak ditemukan', 404);
+      u.is_active = is_active;
+      store.save(state);
+      return u;
+    }
+    return request(`/api/auth/admin/users/${id}/status`, { method: 'PATCH', json: { is_active } });
+  },
+  documents: async () => {
+    if (USE_MOCK) {
+      await delay(120);
+      return store.load().requests;
+    }
+    return request('/api/documents/admin/all');
+  },
 };
 
 export const requestsApi = {
-  listIncoming: () => request('/api/signatures/requests/incoming'),
-  listMine: () => request('/api/documents/submissions'),
-  submit(formData) {
+  listIncoming: async () => {
+    if (USE_MOCK) {
+      await delay(120);
+      return store.load().requests;
+    }
+    return request('/api/signatures/requests/incoming');
+  },
+  listMine: async () => {
+    if (USE_MOCK) {
+      await delay(120);
+      return store.load().requests;
+    }
+    return request('/api/documents/submissions');
+  },
+  async submit(formData) {
+    if (USE_MOCK) {
+      await delay(250);
+      const state = store.load();
+      const f = formData.get('file');
+      const created = {
+        id: `req-${Date.now()}`,
+        document_id: `doc-${Date.now()}`,
+        doc_name: String(formData.get('name') || f?.name || 'Dokumen Pengajuan'),
+        doc_type: String(formData.get('type') || 'Lainnya'),
+        field_of_study: String(formData.get('field_of_study') || ''),
+        additional_info: String(formData.get('additional_info') || ''),
+        student_name: 'Mahasiswa',
+        lecturer_name: 'Dosen Tujuan',
+        original_format: extOf(f?.name || 'pdf') || 'pdf',
+        page_count: 1,
+        status: 'pending',
+        rejection_reason: null,
+        created_at: new Date().toISOString(),
+      };
+      state.requests.unshift(created);
+      store.save(state);
+      return created;
+    }
     return request('/api/documents/submissions', { method: 'POST', body: formData });
   },
-  approve: (id) => request(`/api/signatures/requests/${id}/approve`, { method: 'POST' }),
-  reject: (id, reason) => request(`/api/signatures/requests/${id}/reject`, { method: 'POST', json: { reason } }),
+  approve: async (id) => {
+    if (USE_MOCK) {
+      await delay(150);
+      const state = store.load();
+      const r = state.requests.find((x) => x.id === id);
+      if (!r) throw new ApiError('Permintaan tidak ditemukan', 404);
+      r.status = 'approved';
+      store.save(state);
+      return r;
+    }
+    return request(`/api/signatures/requests/${id}/approve`, { method: 'POST' });
+  },
+  reject: async (id, reason) => {
+    if (USE_MOCK) {
+      await delay(150);
+      const state = store.load();
+      const r = state.requests.find((x) => x.id === id);
+      if (!r) throw new ApiError('Permintaan tidak ditemukan', 404);
+      r.status = 'rejected';
+      r.rejection_reason = reason;
+      store.save(state);
+      return r;
+    }
+    return request(`/api/signatures/requests/${id}/reject`, { method: 'POST', json: { reason } });
+  },
 };
 
 /* ----------------------------------------------------------------- helper */
@@ -142,17 +295,6 @@ const mock = {
     await delay(150);
     return [...store.load().docs].sort((a, b) => new Date(b.signed_at) - new Date(a.signed_at));
   },
-  async activity() {
-    await delay(100);
-    const { docs, activity } = store.load();
-    const ev = [...activity];
-    docs.forEach((d) => {
-      ev.push({ id: `s-${d.id}`, kind: 'sign', title: `Menandatangani ${d.name}`, detail: 'Token QR dibuat dan ditempel pada dokumen', at: d.signed_at });
-      if (d.revoked_at)
-        ev.push({ id: `r-${d.id}`, kind: 'revoke', title: `Mencabut tanda tangan ${d.name}`, detail: `Alasan: ${d.revoke_reason || '-'}`, at: d.revoked_at });
-    });
-    return ev.sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6);
-  },
   async sign({ file, name, type, additional_info, field_of_study, user }) {
     await delay(500);
     const state = store.load();
@@ -163,8 +305,8 @@ const mock = {
       revoked_at: null, revoke_reason: null,
       signer_name: user.title ? `${user.full_name}, ${user.title}` : user.full_name,
       signer_position: user.position || '',
-      original_format: extOf(file.name),
-      file_hash: await hashFile(file),
+      original_format: extOf(file?.name || 'pdf') || 'pdf',
+      file_hash: file ? await hashFile(file) : randomToken(),
     };
     state.docs.unshift(doc);
     store.save(state);
@@ -183,21 +325,13 @@ const mock = {
   },
   async download() {
     await delay(200);
-    throw new ApiError('Mode contoh: unduhan aktif setelah QR & PDF Service (Tahap 3) tersambung.', 501);
+    throw new ApiError('Mode contoh: unduhan berkas hanya tersedia saat backend aktif.', 501);
   },
   async verify(token) {
     await delay(250);
     const state = store.load();
     const d = state.docs.find((x) => x.token === token);
     if (!d) throw new ApiError('Token tidak ditemukan', 404);
-    state.activity.unshift({
-      id: `scan-${Date.now()}`, kind: 'scan',
-      title: `Verifikasi QR ${d.name}`,
-      detail: `Dipindai oleh pemeriksa publik — status ${d.status === 'valid' ? 'Valid' : d.status === 'revoked' ? 'Dicabut' : 'Tidak Valid'}`,
-      at: new Date().toISOString(),
-    });
-    state.activity = state.activity.slice(0, 50);
-    store.save(state);
     return {
       status: d.status, token: d.token,
       name: d.name, type: d.type, additional_info: d.additional_info,
@@ -227,16 +361,6 @@ const mock = {
 /* ----------------------------------------------------------------- REAL (sesuai README bagian 12) */
 const real = {
   list: () => request('/api/signatures'),
-  async activity() {
-    const docs = await request('/api/signatures');
-    const ev = [];
-    docs.forEach((d) => {
-      ev.push({ id: `s-${d.id}`, kind: 'sign', title: `Menandatangani ${d.name}`, detail: 'Token QR dibuat dan ditempel pada dokumen', at: d.signed_at });
-      if (d.revoked_at)
-        ev.push({ id: `r-${d.id}`, kind: 'revoke', title: `Mencabut tanda tangan ${d.name}`, detail: `Alasan: ${d.revoke_reason || '-'}`, at: d.revoked_at });
-    });
-    return ev.sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6);
-  },
   // Unggah file; server mengubahnya ke PDF (bila perlu) dan mengembalikan jumlah halaman.
   upload(file) {
     const fd = new FormData();
@@ -248,11 +372,17 @@ const real = {
     const res = await request(`/api/documents/${docId}/preview/${page}`, { raw: true });
     return URL.createObjectURL(await res.blob());
   },
-  async sign({ docId, name, type, additional_info, field_of_study, label, page, x, y, skipMetadataUpdate = false }) {
+  async sign({ docId, name, type, additional_info, field_of_study, label, page, x, y, qrPage, qrX, qrY, skipMetadataUpdate = false }) {
     if (!skipMetadataUpdate) {
       await request(`/api/documents/${docId}`, { method: 'PUT', json: { name, type, additional_info, field_of_study } });
     }
-    return request('/api/signatures', { method: 'POST', json: { document_id: docId, label, page, x, y } });
+    const payload = { document_id: docId, label, page, x, y };
+    if (qrX !== undefined && qrY !== undefined) {
+      payload.qr_page = qrPage ?? page;
+      payload.qr_x = qrX;
+      payload.qr_y = qrY;
+    }
+    return request('/api/signatures', { method: 'POST', json: payload });
   },
   revoke: (id, reason) => request(`/api/signatures/${id}/revoke`, { method: 'POST', json: { reason } }),
   async download(id, format, fallbackName = 'dokumen') {

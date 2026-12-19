@@ -1,10 +1,10 @@
 # Dokumentasi Pengujian Black Box — SIGMA
 
-Pengujian dijalankan terhadap seluruh 6 microservice backend (`gateway`, `auth-service`, `document-service`, `signing-service`, `qrpdf-service`, `verification-service`) yang terhubung ke PostgreSQL lokal (`auth_db`, `document_db`, `signing_db`), serta build produksi frontend (`vite build`) dan pemeriksaan proxy API Vite → Gateway.
+Pengujian dijalankan terhadap seluruh 6 microservice backend (`gateway`, `auth-service`, `document-service`, `signing-service`, `qrpdf-service`, `verification-service`) baik pada mode PostgreSQL lokal (`USE_REAL_PG=true` dengan `auth_db`, `document_db`, `signing_db`) maupun mode server terpadu + in-memory fallback (`server.js` + `mock-pg.js`), serta build produksi frontend (`vite build`).
 
 > **Catatan cakupan lingkungan:**
 > - **LibreOffice** tidak terpasang pada mesin pengujian lokal, sehingga konversi dokumen Office (`.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx`) tidak diuji secara langsung; unggah PDF dan gambar PNG/JPG serta ekspor PDF, PNG, Word (`.docx`), dan ZIP berjalan dan diuji penuh.
-> - **Uji antarmuka browser interaktif (Chrome DevTools)** terblokir karena Chrome remote debugging (`DevToolsActivePort`) belum aktif pada lingkungan lokal; keterhubungan Vite (`http://localhost:5173`) dan proxy `/api/verify/...` ke Gateway diverifikasi melalui HTTP serta seluruh halaman frontend lulus `vite build`.
+> - **Uji antarmuka browser interaktif (Chrome DevTools)** belum dijalankan karena Chrome remote debugging (`DevToolsActivePort`) belum aktif pada mesin lokal; seluruh rute frontend lulus `vite build` (`142` modul) dan disajikan oleh Gateway pada `server.js`.
 
 ---
 
@@ -22,8 +22,8 @@ Pengujian dijalankan terhadap seluruh 6 microservice backend (`gateway`, `auth-s
 | TC-08 | Validasi format, ukuran, dan jumlah halaman | Upload `.txt`, file > 10 MB, PDF 31 halaman, serta gambar tanda tangan palsu | Format tak didukung & > 10 MB ditolak (`400`); PDF 31 halaman ditolak (`422`); gambar tanda tangan tidak valid ditolak (`400`) | Lulus |
 | TC-09 | Penerimaan permintaan dosen | `POST /api/signatures/requests/:id/approve` | HTTP `200`, status permintaan berubah menjadi `approved` | Lulus |
 | TC-10 | Penolakan permintaan dosen | `POST /api/signatures/requests/:id/reject` dengan `reason` | HTTP `200`, status menjadi `rejected`, alasan tersimpan, dan penandatanganan ulang ditolak (`409`) | Lulus |
-| TC-11 | Penempatan tanda tangan dan QR Code | `POST /api/auth/me/signature`, `GET /api/documents/:id/preview/1`, `POST /api/signatures` | Gambar tanda tangan tersimpan, pratinjau PNG halaman 1 berhasil, tanda tangan + QR ditempel pada koordinat yang dipilih | Lulus |
-| TC-12 | Generate dokumen hasil | `POST /api/signatures` + `qrpdf-service` | Token acak 96-bit (`sigma-...`, 24 hex) dibuat; PDF 2 halaman (dokumen + halaman *Description of The Signed Document*) & seluruh berkas hasil tersimpan dengan hash SHA-256 | Lulus |
+| TC-11 | Penempatan tanda tangan dan QR Code (termasuk posisi terpisah) | `POST /api/auth/me/signature`, `GET /api/documents/:id/preview/1`, `POST /api/signatures` (`page,x,y` & `qr_page,qr_x,qr_y`) | Gambar tanda tangan tersimpan, pratinjau PNG berhasil, tanda tangan & QR ditempel pada halaman dan koordinat masing-masing | Lulus |
+| TC-12 | Generate dokumen hasil | `POST /api/signatures` + `qrpdf-service` | Token acak 96-bit (`sigma-...`, 24 hex) dibuat; PDF hasil (+ halaman *Description of The Signed Document*) & seluruh format tersimpan dengan hash SHA-256 | Lulus |
 | TC-13 | Unduh PDF, gambar, Word, dan ZIP | `GET /api/signatures/:id/download?format=pdf\|png\|docx\|zip` | Seluruh format (`%PDF`, PNG, DOCX `PK`, ZIP `PK`) berhasil diunduh (`200`) oleh penanda tangan, pengaju, dan admin | Lulus |
 | TC-14 | Verifikasi melalui QR Code | `GET /api/verify/:token` (tanpa login) | HTTP `200`, status `valid`, metadata dokumen lengkap, `sha256_pdf` cocok dengan PDF hasil unduhan | Lulus |
 | TC-15 | Cek Keaslian File | `POST /api/verify/:token/check-file` untuk berkas PDF, PNG, DOCX, dan ZIP hasil | HTTP `200`, `authentic: true`, `status: valid`, dan `matched_format` sesuai format masing-masing | Lulus |
@@ -48,6 +48,8 @@ Pengujian dijalankan terhadap seluruh 6 microservice backend (`gateway`, `auth-s
 | TC-27 | Dosen mengakses fitur admin (+ proteksi akun admin sendiri) | Akses ditolak (`403`) | Akses dosen ke endpoint admin ditolak (`403`); admin ditolak (`403`) saat mencoba menonaktifkan/mengubah peran dirinya sendiri | Lulus |
 
 ### Pemeriksaan Tambahan
+- **Admin ubah data & reset sandi sementara:** `PATCH /api/auth/admin/users/:id` memperbarui `full_name`, `email`, `title`, dan `position`; `POST /api/auth/admin/users/:id/reset-password` mengatur sandi sementara dan memicu `must_change_password: true`.
+- **Server terpadu & fallback memori (`server.js` + `mock-pg.js`):** Menyajikan `frontend/dist` pada `/`, meng-auto-seed Admin, dan menjalankan seluruh alur pengajuan, tanda tangan terpisah, serta verifikasi saat PostgreSQL belum tersambung.
 - **Blokir rute internal di Gateway:** permintaan ke `/api/auth/internal/users/:id` dan `/api/auth//internal/users/:id` diblokir Gateway dengan HTTP `404`.
 - **Deteksi kerusakan berkas di server:** ketika berkas `signed.pdf` di storage server dimodifikasi, `GET /api/verify/:token` otomatis mengembalikan `status: invalid` (serta `check-file` melaporkan `status: invalid`).
-- **Build produksi Frontend:** `npm run build -w frontend` berhasil (`140` modul).
+- **Build produksi Frontend:** `npm run build -w frontend` berhasil (`142` modul).

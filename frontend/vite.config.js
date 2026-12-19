@@ -6,6 +6,6 @@ const proxy = { '/api': { target: 'http://localhost:3000', changeOrigin: true } 
 
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5173, host: true, proxy }, // host: true -> bisa dibuka dari HP lewat IP laptop
-  preview: { port: 5173, host: true, proxy },
+  server: { port: 3000, host: '0.0.0.0', allowedHosts: 'all', proxy },
+  preview: { port: 3000, host: '0.0.0.0', allowedHosts: 'all', proxy },
 });

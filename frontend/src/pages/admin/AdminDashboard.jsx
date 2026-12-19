@@ -14,7 +14,7 @@ import { ChangeRoleModal, CreateLecturerModal } from './ManageUsers';
 const card = 'bg-light-surface-container-lowest rounded-md p-6 shadow-[0_4px_16px_rgba(11,79,158,0.06)]';
 
 export default function AdminDashboard() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, refresh } = useAuth();
   const toast = useToast();
   const [users, setUsers] = useState(null);
   const [docsList, setDocsList] = useState(null);
@@ -36,8 +36,11 @@ export default function AdminDashboard() {
     adminApi
       .documents()
       .then((rows) => setDocsList(Array.isArray(rows) ? rows : []))
-      .catch(() => setDocsList([]));
-  }, []);
+      .catch((e) => {
+        setDocsList([]);
+        if (e.status === 403) refresh().catch(() => {});
+      });
+  }, [refresh]);
 
   useEffect(() => {
     loadAll();
@@ -108,7 +111,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      <section aria-label="Ringkasan sistem admin" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+      <section aria-label="Ringkasan sistem admin" className="sigma-summary-strip">
         <StatCard label="Total Pengguna" value={stats.totalUsers} icon="group" tone="blue" loading={!users} />
         <StatCard label="Mahasiswa" value={stats.students} icon="school" tone="secondary" loading={!users} />
         <StatCard label="Dosen" value={stats.lecturers} icon="badge" tone="neutral" loading={!users} />

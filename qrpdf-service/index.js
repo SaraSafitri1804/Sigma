@@ -55,6 +55,9 @@ app.post('/render', upload.fields([{ name: 'pdf', maxCount: 1 }, { name: 'signat
     pdfBuf: req.files.pdf[0].buffer,
     signatureBuf: req.files.signature[0].buffer,
     label: b.label, page: parseInt(b.page, 10) || 1, x: parseFloat(b.x), y: parseFloat(b.y),
+    qrPage: b.qr_page !== undefined ? parseInt(b.qr_page, 10) || 1 : undefined,
+    qrX: b.qr_x !== undefined ? parseFloat(b.qr_x) : undefined,
+    qrY: b.qr_y !== undefined ? parseFloat(b.qr_y) : undefined,
     verifyUrl: b.verify_url, token: b.token,
     signerName: b.signer_name, signerPosition: b.signer_position,
     signedAt: b.signed_at || new Date().toISOString(),
@@ -81,8 +84,16 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ message: err.status ? err.message : 'Terjadi kesalahan pada server' });
 });
 
-app.listen(PORT, async () => {
-  console.log(`[qrpdf-service] jalan di http://localhost:${PORT}`);
-  const so = await findSoffice();
-  console.log(so ? `[qrpdf-service] LibreOffice ditemukan: ${so}` : '[qrpdf-service] LibreOffice tidak ditemukan (PDF dan gambar tetap bisa; Word/Excel/PowerPoint belum).');
-});
+function start() {
+  return new Promise((resolve) => {
+    const server = app.listen(PORT, '127.0.0.1', async () => {
+      console.log(`[qrpdf-service] jalan di http://localhost:${PORT}`);
+      const so = await findSoffice();
+      console.log(so ? `[qrpdf-service] LibreOffice ditemukan: ${so}` : '[qrpdf-service] LibreOffice tidak ditemukan (PDF dan gambar tetap bisa; Word/Excel/PowerPoint belum).');
+      resolve(server);
+    });
+  });
+}
+
+if (require.main === module) start();
+module.exports = { app, start };

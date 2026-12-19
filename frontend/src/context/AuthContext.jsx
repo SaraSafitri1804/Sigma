@@ -20,16 +20,22 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (email, password) => {
+    window.dispatchEvent(new Event('sigma:clear-toasts'));
     const u = await auth.login(email, password);
     setUser(u);
     return u;
   }, []);
   const register = useCallback(async (formData) => {
+    window.dispatchEvent(new Event('sigma:clear-toasts'));
     const u = await auth.register(formData);
     setUser(u);
     return u;
   }, []);
-  const logout = useCallback(() => { auth.logout(); setUser(null); }, []);
+  const logout = useCallback(() => {
+    auth.logout();
+    setUser(null);
+    window.dispatchEvent(new Event('sigma:clear-toasts'));
+  }, []);
   const refresh = useCallback(async () => {
     const u = await auth.me();
     setUser(u);

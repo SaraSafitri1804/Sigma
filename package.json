@@ -13,10 +13,10 @@
     "frontend"
   ],
   "scripts": {
-    "dev": "concurrently -n gateway,auth,doc,sign,qrpdf,verify,web -c blue,green,yellow,cyan,red,gray,magenta \"npm run dev -w gateway\" \"npm run dev -w auth-service\" \"npm run dev -w document-service\" \"npm run dev -w signing-service\" \"npm run dev -w qrpdf-service\" \"npm run dev -w verification-service\" \"npm run dev -w frontend\"",
+    "build:frontend": "npm run build -w frontend",
+    "build": "npm run build -w frontend",
+    "dev": "npm run build:frontend && node server.js",
+    "start": "node server.js",
     "seed:admin": "npm run seed -w auth-service"
-  },
-  "devDependencies": {
-    "concurrently": "^9.0.1"
   }
 }

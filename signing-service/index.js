@@ -8,7 +8,7 @@ const pool = require('./db');
 
 const PORT = process.env.SIGNING_PORT || 3003;
 const INTERNAL_KEY = process.env.INTERNAL_KEY;
-const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://localhost:5173').replace(/\/$/, '');
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 const AUTH_URL = `http://localhost:${process.env.AUTH_PORT || 3001}`;
 const DOCUMENT_URL = `http://localhost:${process.env.DOCUMENT_PORT || 3002}`;
 const QRPDF_URL = `http://localhost:${process.env.QRPDF_PORT || 3004}`;
@@ -109,8 +109,18 @@ async function syncDocumentStatus(documentId, body) {
   }
 }
 
+function resolvePublicUrl(req) {
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '');
+  if (req?.headers?.origin) return String(req.headers.origin).replace(/\/$/, '');
+  if (req?.headers?.['x-forwarded-host']) {
+    const proto = req.headers['x-forwarded-proto'] || 'https';
+    return `${proto}://${req.headers['x-forwarded-host']}`.replace(/\/$/, '');
+  }
+  return PUBLIC_URL;
+}
+
 /* ------------------------------------------------ pemetaan data */
-const toApi = (r) => ({
+const toApi = (r, req) => ({
   id: r.id,
   document_id: r.document_id,
   requester_id: r.requester_id,
@@ -123,12 +133,17 @@ const toApi = (r) => ({
   revoked_at: r.revoked_at,
   revoke_reason: r.revoke_reason,
   token: r.token,
-  verify_url: `${PUBLIC_URL}/verify/${r.token}`,
+  verify_url: `${resolvePublicUrl(req)}/verify/${r.token}`,
   signer_name: r.signer_name,
   signer_position: r.signer_position,
   original_format: r.original_format,
   page_count: r.page_count,
   label: r.label,
+  sig_x: r.sig_x ?? r.qr_x,
+  sig_y: r.sig_y ?? r.qr_y,
+  qr_page: r.qr_page,
+  qr_x: r.qr_x,
+  qr_y: r.qr_y,
 });
 
 const toRequestApi = (r) => ({
@@ -254,7 +269,7 @@ app.post('/internal/requests', requireInternal, wrap(async (req, res) => {
 // GET /  -> daftar tanda tangan milik dosen sendiri
 app.get('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
   const { rows } = await pool.query('SELECT * FROM signatures WHERE signer_id = $1 ORDER BY signed_at DESC', [req.userId]);
-  res.json(rows.map(toApi));
+  res.json(rows.map((r) => toApi(r, req)));
 }));
 
 // POST /  -> tanda tangani dokumen (khusus dosen tujuan)
@@ -263,9 +278,17 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
   const page = parseInt(req.body?.page, 10);
   const x = Number(req.body?.x);
   const y = Number(req.body?.y);
+  const hasSeparateQr = req.body?.qr_x !== undefined || req.body?.qr_y !== undefined;
+  const qrPage = req.body?.qr_page !== undefined ? parseInt(req.body.qr_page, 10) : page;
+  const qrX = hasSeparateQr ? Number(req.body?.qr_x) : x;
+  const qrY = hasSeparateQr ? Number(req.body?.qr_y) : y;
   if (!UUID.test(String(document_id))) throw httpErr(400, 'document_id tidak valid');
   if (!Number.isInteger(page) || page < 1) throw httpErr(400, 'page harus bilangan bulat >= 1');
   if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) throw httpErr(400, 'x dan y harus antara 0 dan 1');
+  if (hasSeparateQr) {
+    if (!Number.isInteger(qrPage) || qrPage < 1) throw httpErr(400, 'qr_page harus bilangan bulat >= 1');
+    if (!(qrX >= 0 && qrX <= 1 && qrY >= 0 && qrY <= 1)) throw httpErr(400, 'qr_x dan qr_y harus antara 0 dan 1');
+  }
 
   // 1. dokumen & validasi dosen tujuan
   const doc = await getJson(`${DOCUMENT_URL}/internal/documents/${document_id}`, 'Document Service', 'Dokumen tidak ditemukan');
@@ -286,7 +309,7 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
     throw httpErr(403, 'Anda tidak berhak menandatangani dokumen ini');
   }
 
-  if (page > doc.page_count) throw httpErr(400, `Dokumen hanya memiliki ${doc.page_count} halaman`);
+  if (page > doc.page_count || qrPage > doc.page_count) throw httpErr(400, `Dokumen hanya memiliki ${doc.page_count} halaman`);
   if (!doc.name || !doc.type || !doc.field_of_study) {
     throw httpErr(400, 'Nama dokumen, jenis dokumen, dan bidang studi wajib diisi');
   }
@@ -303,18 +326,24 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
   const token = 'sigma-' + crypto.randomBytes(12).toString('hex');
   const signedAt = new Date();
   const signerName = user.title ? `${user.full_name}, ${user.title}` : user.full_name;
-  const verifyUrl = `${PUBLIC_URL}/verify/${token}`;
+  const verifyUrl = `${resolvePublicUrl(req)}/verify/${token}`;
 
   const fd = new FormData();
   fd.append('pdf', new Blob([pdfBuf]), 'doc.pdf');
   fd.append('signature', new Blob([signatureImg]), 'signature');
-  Object.entries({
+  const renderFields = {
     label: label || (user.position ? `Mengetahui, ${user.position}` : 'Mengetahui'),
     page, x, y, verify_url: verifyUrl, token,
     signer_name: signerName, signer_position: user.position || '',
     signed_at: signedAt.toISOString(),
     name: doc.name, type: doc.type, additional_info: doc.additional_info || '', field_of_study: doc.field_of_study,
-  }).forEach(([k, v]) => fd.append(k, String(v)));
+  };
+  if (hasSeparateQr) {
+    renderFields.qr_page = qrPage;
+    renderFields.qr_x = qrX;
+    renderFields.qr_y = qrY;
+  }
+  Object.entries(renderFields).forEach(([k, v]) => fd.append(k, String(v)));
   const signedPdf = Buffer.from(await (await postQr('/render', fd)).arrayBuffer());
 
   // 4. format lain: PNG per halaman, DOCX, ZIP
@@ -339,12 +368,12 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
     const ins = await client.query(
       `INSERT INTO signatures (
          id, document_id, requester_id, signer_id, token, doc_name, doc_type, additional_info, field_of_study,
-         original_format, page_count, signer_name, signer_position, label, qr_page, qr_x, qr_y, signed_at
+         original_format, page_count, signer_name, signer_position, label, qr_page, qr_x, qr_y, signed_at, sig_x, sig_y
        )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING *`,
       [
         id, doc.id, requesterId, req.userId, token, doc.name, doc.type, doc.additional_info, doc.field_of_study,
-        doc.original_format, doc.page_count, signerName, user.position || null, label || null, page, x, y, signedAt,
+        doc.original_format, doc.page_count, signerName, user.position || null, label || null, qrPage, qrX, qrY, signedAt, x, y,
       ]
     );
     for (const f of files) {
@@ -361,7 +390,7 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
     }
     await client.query('COMMIT');
     await syncDocumentStatus(doc.id, { status: 'signed', signature_id: id, verify_token: token });
-    res.status(201).json(toApi(ins.rows[0]));
+    res.status(201).json(toApi(ins.rows[0], req));
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
@@ -390,7 +419,7 @@ app.post('/:id/revoke', requireUser, requireRole('dosen'), wrap(async (req, res)
     );
     await client.query('COMMIT');
     await syncDocumentStatus(s.document_id, { status: 'revoked' });
-    res.json(toApi(rows[0]));
+    res.json(toApi(rows[0], req));
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     throw e;
@@ -534,13 +563,21 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ message: err.status ? err.message : 'Terjadi kesalahan pada server' });
 });
 
-(async () => {
+async function start() {
   try {
     await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
-    app.listen(PORT, () => console.log(`[signing-service] jalan di http://localhost:${PORT}`));
+    return await new Promise((resolve) => {
+      const server = app.listen(PORT, '127.0.0.1', () => {
+        console.log(`[signing-service] jalan di http://localhost:${PORT}`);
+        resolve(server);
+      });
+    });
   } catch (err) {
     console.error('[signing-service] gagal konek / siapkan database:', err.message);
     console.error('Pastikan PostgreSQL jalan, signing_db sudah dibuat, dan .env benar.');
     process.exit(1);
   }
-})();
+}
+
+if (require.main === module) start();
+module.exports = { app, start };

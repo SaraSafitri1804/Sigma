@@ -4,8 +4,10 @@ import StatusBadge from '../../components/StatusBadge';
 import DownloadMenu from '../../components/DownloadMenu';
 import Pagination from '../../components/Pagination';
 import Modal from '../../components/Modal';
+import DocumentPreview from '../../components/DocumentPreview';
 import Icon from '../../components/Icon';
 import { useToast } from '../../components/Toast';
+import { useAuth } from '../../context/AuthContext';
 import { adminApi, docs } from '../../lib/api';
 import { fmtDate } from '../../lib/format';
 
@@ -15,6 +17,7 @@ const fieldCls =
 
 export default function AllDocuments() {
   const toast = useToast();
+  const { refresh } = useAuth();
   const [list, setList] = useState(null);
   const [notice, setNotice] = useState('');
   const [q, setQ] = useState('');
@@ -30,11 +33,13 @@ export default function AllDocuments() {
         setList([]);
         if (e.status === 404 || e.status === 501) {
           setNotice('Endpoint Semua Dokumen (Admin read-only) akan aktif setelah integrasi backend Fase 4.');
+        } else if (e.status === 403) {
+          refresh().catch(() => {});
         } else {
           toast(e.message, 'error');
         }
       });
-  }, [toast]);
+  }, [toast, refresh]);
 
   useEffect(() => {
     load();
@@ -143,42 +148,17 @@ export default function AllDocuments() {
                       {fmtDate(d.signed_at || d.created_at)}
                     </td>
                     <td className="py-3.5 px-4">
-                      {hasResult ? (
-                        <div className="flex items-center justify-end gap-2">
-                          {d.token ? (
-                            <a
-                              href={`/verify/${d.token}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="h-8 px-3 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container inline-flex items-center gap-1.5 font-body text-label-sm"
-                            >
-                              <Icon name="visibility" className="text-title-md" />
-                              <span>Lihat</span>
-                            </a>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setDetail(d)}
-                              className="h-8 px-3 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container inline-flex items-center gap-1.5 font-body text-label-sm cursor-pointer"
-                            >
-                              <Icon name="visibility" className="text-title-md" />
-                              <span>Lihat</span>
-                            </button>
-                          )}
-                          <DownloadMenu doc={d} onPick={handleDownload} compact />
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setDetail(d)}
-                            className="h-8 px-3 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container inline-flex items-center gap-1.5 font-body text-label-sm cursor-pointer"
-                          >
-                            <Icon name="visibility" className="text-title-md" />
-                            <span>Lihat</span>
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setDetail(d)}
+                          className="h-8 px-3 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container inline-flex items-center gap-1.5 font-body text-label-sm cursor-pointer"
+                        >
+                          <Icon name="visibility" className="text-title-md" />
+                          <span>Lihat</span>
+                        </button>
+                        {hasResult && <DownloadMenu doc={d} onPick={handleDownload} compact />}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -213,39 +193,71 @@ export default function AllDocuments() {
       </section>
 
       {detail && (
-        <Modal title="Detail Dokumen" onClose={() => setDetail(null)}>
-          <dl className="flex flex-col gap-3 font-body text-body-sm">
-            <div>
-              <dt className="text-light-on-surface-variant">Nama Dokumen</dt>
-              <dd className="text-light-on-surface font-medium">{detail.name}</dd>
+        <Modal
+          title="Detail Dokumen"
+          maxWidth="max-w-3xl"
+          onClose={() => setDetail(null)}
+          footer={
+            detail.token ? (
+              <a
+                href={`/verify/${detail.token}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-4 py-2 rounded bg-brand-blue text-light-on-primary hover:bg-accent-blue inline-flex items-center gap-1.5 font-body text-label-lg"
+              >
+                <Icon name="open_in_new" className="text-title-md" />
+                <span>Buka Halaman Verifikasi</span>
+              </a>
+            ) : null
+          }
+        >
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <div className="md:col-span-7">
+              <DocumentPreview docId={detail.id} pageCount={detail.page_count} />
             </div>
-            <div>
-              <dt className="text-light-on-surface-variant">Jenis &amp; Bidang Studi</dt>
-              <dd className="text-light-on-surface">
-                {detail.type || '-'} · {detail.field_of_study || '-'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-light-on-surface-variant">Pengaju</dt>
-              <dd className="text-light-on-surface">{detail.student_name || detail.requester_name || '-'}</dd>
-            </div>
-            <div>
-              <dt className="text-light-on-surface-variant">Penanda Tangan Tujuan</dt>
-              <dd className="text-light-on-surface">{detail.lecturer_name || detail.signer_name || '-'}</dd>
-            </div>
-            <div>
-              <dt className="text-light-on-surface-variant">Status</dt>
-              <dd className="mt-1">
-                <StatusBadge status={detail.status} />
-              </dd>
-            </div>
-            {detail.rejection_reason && (
+            <dl className="md:col-span-5 flex flex-col gap-3 font-body text-body-sm">
               <div>
-                <dt className="text-light-on-surface-variant">Alasan Penolakan</dt>
-                <dd className="text-action-red">{detail.rejection_reason}</dd>
+                <dt className="text-light-on-surface-variant">Nama Dokumen</dt>
+                <dd className="text-light-on-surface font-medium">{detail.name}</dd>
               </div>
-            )}
-          </dl>
+              <div>
+                <dt className="text-light-on-surface-variant">Jenis &amp; Bidang Studi</dt>
+                <dd className="text-light-on-surface">
+                  {detail.type || '-'} · {detail.field_of_study || '-'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-light-on-surface-variant">Pengaju</dt>
+                <dd className="text-light-on-surface">{detail.student_name || detail.requester_name || '-'}</dd>
+              </div>
+              <div>
+                <dt className="text-light-on-surface-variant">Penanda Tangan Tujuan</dt>
+                <dd className="text-light-on-surface">{detail.lecturer_name || detail.signer_name || '-'}</dd>
+              </div>
+              <div>
+                <dt className="text-light-on-surface-variant">Jumlah Halaman &amp; Format Asli</dt>
+                <dd className="text-light-on-surface">
+                  {detail.page_count || 1} halaman ({String(detail.original_format || 'pdf').toUpperCase()})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-light-on-surface-variant">Informasi Tambahan</dt>
+                <dd className="text-light-on-surface whitespace-pre-line">{detail.additional_info || '-'}</dd>
+              </div>
+              <div>
+                <dt className="text-light-on-surface-variant">Status</dt>
+                <dd className="mt-1">
+                  <StatusBadge status={detail.status} />
+                </dd>
+              </div>
+              {detail.rejection_reason && (
+                <div>
+                  <dt className="text-light-on-surface-variant">Alasan Penolakan</dt>
+                  <dd className="text-action-red">{detail.rejection_reason}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
         </Modal>
       )}
     </>

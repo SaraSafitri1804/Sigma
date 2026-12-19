@@ -458,13 +458,21 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ message: err.status ? err.message : 'Terjadi kesalahan pada server' });
 });
 
-(async () => {
+async function start() {
   try {
     await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
-    app.listen(PORT, () => console.log(`[document-service] jalan di http://localhost:${PORT}`));
+    return await new Promise((resolve) => {
+      const server = app.listen(PORT, '127.0.0.1', () => {
+        console.log(`[document-service] jalan di http://localhost:${PORT}`);
+        resolve(server);
+      });
+    });
   } catch (err) {
     console.error('[document-service] gagal konek / siapkan database:', err.message);
     console.error('Pastikan PostgreSQL jalan, document_db sudah dibuat, dan .env benar.');
     process.exit(1);
   }
-})();
+}
+
+if (require.main === module) start();
+module.exports = { app, start };

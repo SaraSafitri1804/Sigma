@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Icon from '../components/Icon';
+import SigmaMark from '../components/SigmaMark';
+import PublicHeader, { PublicFooter } from '../components/PublicHeader';
 import illustration from '../assets/login-illustration.png';
 
 const inputBase =
   'w-full rounded border-0 bg-light-surface-container-lowest font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:ring-2 focus:ring-light-secondary-container focus:outline-none';
 const btnRed =
-  'w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded bg-action-red text-on-action-red hover:bg-light-tertiary-container hover:text-light-on-tertiary-container transition-colors duration-state-change shadow-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed';
+  'w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-brand-blue text-white hover:bg-accent-blue transition-colors duration-state-change shadow-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed';
 
 export default function AuthPage({ initialMode = 'login' }) {
   const { login, register } = useAuth();
@@ -75,25 +77,16 @@ export default function AuthPage({ initialMode = 'login' }) {
 
   const tab = (active) =>
     `px-4 py-1.5 rounded-full font-body text-label-sm transition-colors duration-state-change cursor-pointer ${
-      active ? 'bg-light-surface-container-lowest text-brand-blue' : 'text-light-on-primary hover:bg-light-on-primary/10'
+      active ? 'bg-light-surface-container-lowest text-brand-blue' : 'text-light-on-surface-variant hover:bg-light-surface-container-low'
     }`;
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 md:p-8">
-      <main className="w-full max-w-5xl bg-light-surface-container-lowest rounded-lg shadow-[0_12px_40px_rgba(11,79,158,0.10)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-screen flex flex-col bg-light-surface">
+      <PublicHeader />
+      <main className="my-8 mx-auto w-[calc(100%-2rem)] max-w-5xl bg-light-surface-container-lowest rounded-lg shadow-[0_12px_40px_rgba(11,79,158,0.10)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
         {/* Kiri: kartu biru + form */}
-        <section className="lg:col-span-5 bg-brand-blue text-light-on-primary p-8 md:p-10 relative overflow-hidden flex flex-col justify-between">
-          <svg
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full opacity-10 pointer-events-none"
-            viewBox="0 0 400 600"
-            preserveAspectRatio="none"
-          >
-            <path d="M0,120 C120,180 280,60 400,140 L400,0 L0,0 Z" fill="currentColor" />
-            <path d="M0,460 C140,390 260,520 400,440 L400,600 L0,600 Z" fill="currentColor" />
-          </svg>
-
-          <div className="relative z-10 flex flex-col gap-6">
+        <section className="lg:col-span-7 lg:order-2 bg-white text-light-on-surface p-8 md:p-10 relative overflow-hidden flex flex-col justify-between">
+<div className="relative z-10 flex flex-col gap-6">
             <div className="inline-flex self-start p-1 rounded-full border border-light-on-primary/30" role="tablist">
               <button type="button" role="tab" aria-selected={isLogin} onClick={() => switchTo('login')} className={tab(isLogin)}>
                 Masuk
@@ -104,10 +97,10 @@ export default function AuthPage({ initialMode = 'login' }) {
             </div>
 
             <header className="flex flex-col gap-2">
-              <h1 className="font-headline text-headline-lg text-light-on-primary text-balance">
+              <h1 className="font-headline text-headline-lg text-light-on-surface text-balance">
                 {isLogin ? 'Masuk ke SIGMA' : 'Daftar ke SIGMA'}
               </h1>
-              <p className="font-body text-body-md text-light-on-primary/90 text-pretty">
+              <p className="font-body text-body-md text-light-on-surface-variant text-pretty">
                 {isLogin
                   ? 'Gunakan email akademik Anda untuk mengajukan atau menandatangani surat.'
                   : 'Lengkapi data diri Anda untuk membuat akun mahasiswa.'}
@@ -127,7 +120,7 @@ export default function AuthPage({ initialMode = 'login' }) {
             {isLogin ? (
               <form onSubmit={onLogin} className="flex flex-col gap-4">
                 <label className="flex flex-col gap-1.5">
-                  <span className="font-body text-label-sm text-light-on-primary">Email</span>
+                  <span className="font-body text-label-sm text-light-on-surface">Email</span>
                   <div className="relative flex items-center">
                     <Icon name="mail" className="text-title-md text-light-on-surface-variant absolute left-3.5 pointer-events-none" />
                     <input
@@ -141,7 +134,7 @@ export default function AuthPage({ initialMode = 'login' }) {
                   </div>
                 </label>
                 <label className="flex flex-col gap-1.5">
-                  <span className="font-body text-label-sm text-light-on-primary">Kata Sandi</span>
+                  <span className="font-body text-label-sm text-light-on-surface">Kata Sandi</span>
                   <div className="relative flex items-center">
                     <Icon name="lock" className="text-title-md text-light-on-surface-variant absolute left-3.5 pointer-events-none" />
                     <input
@@ -158,12 +151,12 @@ export default function AuthPage({ initialMode = 'login' }) {
                   <button type="submit" disabled={busy} className={`${btnRed} py-3`}>
                     <span className="font-body text-label-lg">{busy ? 'Memproses…' : 'Masuk'}</span>
                   </button>
-                  <p className="font-body text-body-sm text-light-on-primary text-center">
+                  <p className="font-body text-body-sm text-light-on-surface text-center">
                     Belum punya akun?{' '}
                     <button
                       type="button"
                       onClick={() => switchTo('register')}
-                      className="font-body text-label-sm underline underline-offset-4 hover:text-light-primary-container cursor-pointer"
+                      className="font-body text-label-sm underline underline-offset-4 hover:text-brand-blue cursor-pointer"
                     >
                       Daftar
                     </button>
@@ -173,11 +166,11 @@ export default function AuthPage({ initialMode = 'login' }) {
             ) : (
               <form onSubmit={onRegister} className="flex flex-col gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="font-body text-label-sm text-light-on-primary/90">Nama Lengkap</span>
+                  <span className="font-body text-label-sm text-light-on-surface-variant">Nama Lengkap</span>
                   <input name="full_name" required placeholder="Masukkan nama lengkap" className={`${inputBase} px-3.5 py-2`} />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-body text-label-sm text-light-on-primary/90">Email</span>
+                  <span className="font-body text-label-sm text-light-on-surface-variant">Email</span>
                   <input
                     name="email"
                     type="email"
@@ -188,7 +181,7 @@ export default function AuthPage({ initialMode = 'login' }) {
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-body text-label-sm text-light-on-primary/90">Kata Sandi</span>
+                  <span className="font-body text-label-sm text-light-on-surface-variant">Kata Sandi</span>
                   <input
                     name="password"
                     type="password"
@@ -200,7 +193,7 @@ export default function AuthPage({ initialMode = 'login' }) {
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-body text-label-sm text-light-on-primary/90">Konfirmasi Kata Sandi</span>
+                  <span className="font-body text-label-sm text-light-on-surface-variant">Konfirmasi Kata Sandi</span>
                   <input
                     name="confirm_password"
                     type="password"
@@ -215,7 +208,7 @@ export default function AuthPage({ initialMode = 'login' }) {
                   <button type="submit" disabled={busy} className={btnRed}>
                     <span className="font-body text-label-lg">{busy ? 'Memproses…' : 'Daftar'}</span>
                   </button>
-                  <p className="font-body text-body-sm text-light-on-primary/85 text-center">
+                  <p className="font-body text-body-sm text-light-on-surface-variant text-center">
                     Pendaftaran ini hanya untuk akun mahasiswa. Akun dosen dibuat oleh admin.
                   </p>
                 </div>
@@ -224,24 +217,22 @@ export default function AuthPage({ initialMode = 'login' }) {
           </div>
 
           <footer className="relative z-10 pt-5 border-t border-light-on-primary/20 mt-6 flex items-center justify-between gap-2 text-body-sm">
-            <Link to="/" className="underline underline-offset-4 hover:text-light-primary-container">
+            <Link to="/" className="underline underline-offset-4 hover:text-brand-blue">
               Kembali ke Beranda
             </Link>
-            <Link to="/verifikasi" className="underline underline-offset-4 hover:text-light-primary-container">
+            <Link to="/verifikasi" className="underline underline-offset-4 hover:text-brand-blue">
               Verifikasi Dokumen
             </Link>
           </footer>
         </section>
 
         {/* Kanan: merek + ilustrasi */}
-        <section className="lg:col-span-7 bg-light-surface-container-lowest p-8 md:p-12 flex flex-col items-center justify-between gap-8 text-center">
-          <div className="flex items-center gap-3 self-center lg:self-end">
-            <div className="w-10 h-10 rounded-md bg-brand-blue text-light-on-primary flex items-center justify-center shadow-sm">
-              <Icon name="qr_code_scanner" className="text-headline-md" />
-            </div>
-            <div className="text-left">
-              <p className="font-headline text-headline-sm text-brand-blue leading-none">SIGMA</p>
-              <p className="font-body text-body-sm text-light-on-surface-variant">Sistem Tanda Tangan Digital</p>
+        <section className="lg:col-span-5 lg:order-1 bg-light-on-secondary-container p-8 md:p-12 flex flex-col items-center justify-between gap-8 text-center">
+          <div className="flex items-center gap-3 self-center">
+            <SigmaMark className="h-8 w-8 shrink-0" />
+            <div className="text-left text-white">
+              <p className="font-headline text-headline-sm text-white leading-none">SIGMA</p>
+              <p className="font-body text-body-sm text-light-primary-container">Sistem Tanda Tangan Digital</p>
             </div>
           </div>
           <div className="w-full max-w-md flex flex-col items-center gap-4">
@@ -252,13 +243,14 @@ export default function AuthPage({ initialMode = 'login' }) {
             />
           </div>
           <div className="flex flex-col items-center gap-2 max-w-md">
-            <h2 className="font-headline text-headline-md text-brand-blue text-balance">Pemeriksaan Dokumen Akademik</h2>
-            <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+            <h2 className="font-headline text-headline-md text-white text-balance">Pemeriksaan Dokumen Akademik</h2>
+            <p className="font-body text-body-sm text-light-primary-container text-pretty">
               Setiap surat yang ditandatangani memiliki QR Code yang membuka halaman verifikasi publik dan mendukung pengecekan integritas SHA-256.
             </p>
           </div>
         </section>
       </main>
+      <PublicFooter />
     </div>
   );
 }

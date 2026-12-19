@@ -2,6 +2,212 @@
 @tailwind components;
 @tailwind utilities;
 
+.sigma-public-nav-link {
+  position: relative;
+  padding: 0.5rem 0;
+  color: #475569;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: color 120ms ease;
+}
+
+.sigma-public-nav-link:hover,
+.sigma-public-nav-link.is-active {
+  color: #1638e3;
+}
+
+.sigma-public-nav-link.is-active::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  content: "";
+}
+
+.sigma-workspace input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.sigma-workspace select,
+.sigma-workspace textarea {
+  min-width: 0;
+  border-radius: 0.75rem;
+}
+
+.sigma-workspace select {
+  min-width: 7rem;
+  padding-right: 2.5rem;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+
+.sigma-workspace main > section {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .sigma-landing #beranda > section:first-child > div {
+    gap: 1.5rem;
+    padding: 2rem 1rem;
+  }
+
+  .sigma-landing #beranda > section:first-child img {
+    height: auto;
+    max-height: 18rem;
+    object-fit: contain;
+  }
+
+  .sigma-landing #fitur-utama,
+  .sigma-landing #cara-kerja {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .sigma-workspace main {
+    gap: 1rem;
+  }
+
+  .sigma-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 0;
+  }
+}
+
+.sigma-landing {
+  font-family: "Instrument Sans", sans-serif;
+}
+
+.sigma-landing h1,
+.sigma-landing h2,
+.sigma-landing header .font-headline {
+  font-family: "Alata", sans-serif;
+  font-weight: 400;
+}
+
+.sigma-landing .font-mono {
+  font-family: "Red Hat Mono", monospace;
+}
+
+.sigma-landing #cara-kerja {
+  scroll-margin-top: 7rem;
+}
+
+@media (max-width: 767px) {
+  .sigma-landing #fitur-utama {
+    gap: 1.25rem;
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+  }
+
+  .sigma-landing #fitur-utama > div {
+    gap: 0.75rem;
+  }
+
+  .sigma-landing #fitur-utama article {
+    padding: 1rem;
+  }
+
+  .sigma-landing #cara-kerja {
+    scroll-margin-top: 11rem;
+    gap: 1.25rem;
+    padding-bottom: 2rem;
+  }
+
+  .sigma-landing #cara-kerja > div > div > div {
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+}
+
+.sigma-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  padding: 0.75rem 0.25rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 1rem;
+  background: white;
+  box-shadow: 0 1px 3px rgb(11 18 38 / 0.06);
+}
+
+.sigma-summary-strip > article {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: center;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #0b1226;
+  box-shadow: none;
+  text-align: center;
+}
+
+.sigma-summary-strip > article + article {
+  border-left: 1px solid #cbd5e1;
+}
+
+.sigma-summary-strip > article > div:first-child {
+  flex-direction: column-reverse;
+  align-items: center;
+}
+
+.sigma-summary-strip > article > div:last-child {
+  display: none;
+}
+
+.sigma-summary-strip > article span {
+  color: #475569;
+}
+
+.sigma-summary-strip > article span.tabular-nums {
+  color: #0b1226;
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+
+.sigma-summary-strip > article span.truncate {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .sigma-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 0;
+  }
+
+  .sigma-summary-strip > article:nth-child(odd) {
+    border-left: 0;
+  }
+}
+
+.sigma-workspace main section.bg-light-surface-container-lowest,
+.sigma-workspace main section[class*="bg-light-surface-container-lowest"] {
+  border: 1px solid #cbd5e1;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgb(11 18 38 / 0.06);
+}
+
+.sigma-workspace table thead {
+  background: #eef2f9;
+  color: #475569;
+}
+
+.sigma-workspace table th {
+  font-weight: 600;
+}
+
+.sigma-workspace table tbody tr:hover {
+  background: #f4f6fa;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus-visible,
+select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid #1638e3;
+  outline-offset: 2px;
+}
+
 .material-symbols-outlined {
   display: inline-block;
   width: 1em;

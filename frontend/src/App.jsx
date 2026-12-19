@@ -9,6 +9,7 @@ import SignDocument from './pages/SignDocument';
 import Profile from './pages/Profile';
 import Verify from './pages/Verify';
 import SubmitDocument from './pages/student/SubmitDocument';
+import MySubmissions from './pages/student/MySubmissions';
 import ForceChangePassword from './pages/lecturer/ForceChangePassword';
 import IncomingRequests from './pages/lecturer/IncomingRequests';
 import ManageUsers from './pages/admin/ManageUsers';
@@ -82,6 +83,14 @@ export default function App() {
           element={
             <RoleRoute roles={['mahasiswa']}>
               <SubmitDocument />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="pengajuan-saya"
+          element={
+            <RoleRoute roles={['mahasiswa']}>
+              <MySubmissions />
             </RoleRoute>
           }
         />

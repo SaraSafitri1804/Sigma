@@ -99,4 +99,14 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ message: err.status ? err.message : 'Terjadi kesalahan pada server' });
 });
 
-app.listen(PORT, () => console.log(`[verification-service] jalan di http://localhost:${PORT}`));
+function start() {
+  return new Promise((resolve) => {
+    const server = app.listen(PORT, '127.0.0.1', () => {
+      console.log(`[verification-service] jalan di http://localhost:${PORT}`);
+      resolve(server);
+    });
+  });
+}
+
+if (require.main === module) start();
+module.exports = { app, start };

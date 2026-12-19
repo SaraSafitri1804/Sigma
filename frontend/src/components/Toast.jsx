@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import Icon from './Icon';
 
 const ToastContext = createContext(() => {});
@@ -11,6 +11,16 @@ const TONES = {
 
 export function ToastProvider({ children }) {
   const [items, setItems] = useState([]);
+
+  useEffect(() => {
+    const clear = () => setItems([]);
+    window.addEventListener('sigma:clear-toasts', clear);
+    window.addEventListener('sigma:unauthorized', clear);
+    return () => {
+      window.removeEventListener('sigma:clear-toasts', clear);
+      window.removeEventListener('sigma:unauthorized', clear);
+    };
+  }, []);
 
   const push = useCallback((message, tone = 'success') => {
     const id = Date.now() + Math.random();
