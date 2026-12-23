@@ -12,6 +12,12 @@ const MAP = {
   revoked: { label: 'Dicabut', icon: 'block', cls: 'bg-status-revoked-container text-on-status-revoked-container whitespace-nowrap' },
   dicabut: { label: 'Dicabut', icon: 'block', cls: 'bg-status-revoked-container text-on-status-revoked-container whitespace-nowrap' },
   invalid: { label: 'Tidak Valid', icon: 'warning', cls: 'bg-status-invalid-container text-on-status-invalid-container whitespace-nowrap' },
+  draft: { label: 'Draf', icon: 'edit', cls: 'bg-light-surface-container text-light-on-surface whitespace-nowrap' },
+  reviewing: { label: 'Dalam Peninjauan', icon: 'visibility', cls: 'bg-status-invalid-container text-on-status-invalid-container whitespace-nowrap' },
+  completed: { label: 'Selesai', icon: 'check_circle', cls: 'bg-status-valid-container text-on-status-valid-container whitespace-nowrap' },
+  cancelled: { label: 'Dibatalkan', icon: 'cancel', cls: 'bg-status-revoked-container text-on-status-revoked-container whitespace-nowrap' },
+  dibatalkan: { label: 'Dibatalkan', icon: 'cancel', cls: 'bg-status-revoked-container text-on-status-revoked-container whitespace-nowrap' },
+  updated: { label: 'Diperbarui', icon: 'history', cls: 'bg-light-primary-container text-light-on-primary-container whitespace-nowrap' },
   active: { label: 'Aktif', icon: 'check_circle', cls: 'bg-status-valid-container text-on-status-valid-container whitespace-nowrap' },
   inactive: { label: 'Nonaktif', icon: 'block', cls: 'bg-status-revoked-container text-on-status-revoked-container whitespace-nowrap' },
 };

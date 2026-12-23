@@ -48,6 +48,58 @@ BEGIN
   ) THEN
     ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('mahasiswa', 'dosen', 'admin'));
   END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='identity_number') THEN
+    ALTER TABLE users ADD COLUMN identity_number VARCHAR(60);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='faculty') THEN
+    ALTER TABLE users ADD COLUMN faculty VARCHAR(150);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='study_program') THEN
+    ALTER TABLE users ADD COLUMN study_program VARCHAR(150);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='semester') THEN
+    ALTER TABLE users ADD COLUMN semester VARCHAR(20);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='whatsapp') THEN
+    ALTER TABLE users ADD COLUMN whatsapp VARCHAR(30);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='avatar_path') THEN
+    ALTER TABLE users ADD COLUMN avatar_path TEXT;
+  END IF;
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_users_role_active ON users(role, is_active);
+
+CREATE TABLE IF NOT EXISTS positions (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name       VARCHAR(150) NOT NULL UNIQUE,
+  is_active  BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS faculties (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code       VARCHAR(30) NOT NULL UNIQUE,
+  name       VARCHAR(200) NOT NULL UNIQUE,
+  is_active  BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO positions (name) VALUES
+  ('Dosen'),
+  ('Kaprodi'),
+  ('Sekretaris Prodi'),
+  ('Dekan'),
+  ('Wakil Dekan')
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO faculties (code, name) VALUES
+  ('FT', 'Fakultas Teknik'),
+  ('FIK', 'Fakultas Ilmu Komputer'),
+  ('FEB', 'Fakultas Ekonomi dan Bisnis'),
+  ('FH', 'Fakultas Hukum'),
+  ('FKIP', 'Fakultas Keguruan dan Ilmu Pendidikan')
+ON CONFLICT (code) DO NOTHING;

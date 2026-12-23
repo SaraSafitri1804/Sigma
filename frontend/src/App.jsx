@@ -13,6 +13,7 @@ import MySubmissions from './pages/student/MySubmissions';
 import ForceChangePassword from './pages/lecturer/ForceChangePassword';
 import IncomingRequests from './pages/lecturer/IncomingRequests';
 import ManageUsers from './pages/admin/ManageUsers';
+import ManageMasterData from './pages/admin/ManageMasterData';
 import AllDocuments from './pages/admin/AllDocuments';
 
 function Splash() {
@@ -127,6 +128,14 @@ export default function App() {
           element={
             <RoleRoute roles={['admin']}>
               <ManageUsers />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="kelola-referensi"
+          element={
+            <RoleRoute roles={['admin']}>
+              <ManageMasterData />
             </RoleRoute>
           }
         />

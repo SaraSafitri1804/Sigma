@@ -13,7 +13,7 @@ const features = [
 const steps = [
   ['Mahasiswa mengajukan surat ke dosen tujuan', 'Unggah dokumen akademik dan pilih penanda tangan yang dituju langsung dari daftar dosen.'],
   ['Dosen menandatangani dan QR Code ditempel', 'Penanda tangan menyetujui surat, menentukan posisi tanda tangan, dan menyematkan QR verifikasi.'],
-  ['Unduh hasil (PDF, Gambar, Word, ZIP)', 'Dokumen bertanda tangan siap diunduh dalam berbagai format.'],
+  ['Unduh hasil (PDF dan Gambar)', 'Dokumen bertanda tangan siap diunduh dalam format PDF dan Gambar (PNG/JPG).'],
   ['Siapa pun memindai QR untuk verifikasi', 'Pihak ketiga dapat langsung memeriksa status tanda tangan dan mencocokkan integritas berkas secara publik.'],
 ];
 

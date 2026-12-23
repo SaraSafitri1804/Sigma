@@ -64,3 +64,52 @@ END $$;
 CREATE INDEX IF NOT EXISTS idx_documents_owner ON documents(owner_id);
 CREATE INDEX IF NOT EXISTS idx_documents_target_lecturer ON documents(target_lecturer_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
+
+CREATE TABLE IF NOT EXISTS letters (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sender_id        UUID NOT NULL,
+  sender_name      VARCHAR(200) NOT NULL,
+  sender_position  VARCHAR(150),
+  destination_type VARCHAR(20) NOT NULL CHECK (destination_type IN ('mahasiswa', 'fakultas')),
+  recipient_id     UUID,
+  recipient_name   VARCHAR(200) NOT NULL,
+  letter_type      VARCHAR(100) NOT NULL DEFAULT 'Surat Pemberitahuan',
+  title            VARCHAR(255) NOT NULL,
+  summary          TEXT,
+  attachment_name  VARCHAR(255),
+  attachment_path  TEXT,
+  attachment_mime  VARCHAR(100),
+  status           VARCHAR(30) NOT NULL DEFAULT 'pending' CHECK (status IN ('draft', 'pending', 'reviewing', 'completed', 'rejected', 'cancelled')),
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='letters' AND column_name='attachment_name') THEN
+    ALTER TABLE letters ADD COLUMN attachment_name VARCHAR(255);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='letters' AND column_name='attachment_path') THEN
+    ALTER TABLE letters ADD COLUMN attachment_path TEXT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='letters' AND column_name='attachment_mime') THEN
+    ALTER TABLE letters ADD COLUMN attachment_mime VARCHAR(100);
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_letters_sender ON letters(sender_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_letters_recipient ON letters(recipient_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID,
+  target_role VARCHAR(20),
+  category    VARCHAR(30) NOT NULL DEFAULT 'academic',
+  title       VARCHAR(200) NOT NULL,
+  detail      TEXT NOT NULL,
+  link        VARCHAR(255),
+  is_read     BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at DESC);

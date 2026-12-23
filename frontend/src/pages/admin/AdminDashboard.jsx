@@ -96,6 +96,12 @@ export default function AdminDashboard() {
               Kelola Pengguna
             </Link>
             <Link
+              to="/kelola-referensi"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-lg"
+            >
+              Jabatan & Fakultas
+            </Link>
+            <Link
               to="/semua-dokumen"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-lg"
             >

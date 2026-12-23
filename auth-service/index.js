@@ -20,7 +20,9 @@ if (!JWT_SECRET || !INTERNAL_KEY) {
 }
 
 const UPLOAD_DIR = path.join(__dirname, 'uploads', 'signatures');
+const AVATAR_DIR = path.join(__dirname, 'uploads', 'avatars');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+fs.mkdirSync(AVATAR_DIR, { recursive: true });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_EXT = ['.png', '.jpg', '.jpeg'];
@@ -43,12 +45,26 @@ const upload = multer({
   },
 });
 
-function removeFile(p) {
-  if (p) fs.promises.unlink(path.join(UPLOAD_DIR, p)).catch(() => {});
+const uploadAvatar = multer({
+  storage: multer.diskStorage({
+    destination: AVATAR_DIR,
+    filename: (req, file, cb) =>
+      cb(null, crypto.randomUUID() + path.extname(file.originalname).toLowerCase()),
+  }),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const ok = VALID_MIME.includes(file.mimetype) && VALID_EXT.includes(ext);
+    cb(ok ? null : new Error('Foto profil harus berformat PNG atau JPG'), ok);
+  },
+});
+
+function removeFile(p, dir = UPLOAD_DIR) {
+  if (p) fs.promises.unlink(path.join(dir, p)).catch(() => {});
 }
 
-async function isValidSignatureImage(filename) {
-  const fullPath = path.join(UPLOAD_DIR, filename);
+async function isValidSignatureImage(filename, dir = UPLOAD_DIR) {
+  const fullPath = path.join(dir, filename);
   const fh = await fs.promises.open(fullPath, 'r');
   try {
     const buf = Buffer.alloc(12);
@@ -73,6 +89,12 @@ const publicUser = (u) => ({
   role: u.role,
   is_active: u.is_active,
   must_change_password: u.must_change_password,
+  identity_number: u.identity_number || null,
+  faculty: u.faculty || null,
+  study_program: u.study_program || null,
+  semester: u.semester || null,
+  whatsapp: u.whatsapp || null,
+  has_avatar: !!u.avatar_path,
   has_signature: !!u.signature_path,
   created_at: u.created_at,
   updated_at: u.updated_at,
@@ -194,46 +216,122 @@ app.get(
   })
 );
 
-// PUT /me  (dosen: identitas diatur admin; mahasiswa: hanya nama lengkap; admin: nama, gelar, jabatan)
+// PUT /me  (dosen: identitas inti diatur admin, informasi akademik/kontak dapat diisi; mahasiswa/admin: dapat memperbarui profil)
 app.put(
   '/me',
   requireUser,
   wrap(async (req, res) => {
-    if (req.userRole === 'dosen') {
-      return res.status(403).json({ message: 'Data identitas dosen hanya dapat diubah oleh admin' });
-    }
-    const { full_name, title, position } = req.body || {};
+    const {
+      full_name,
+      title,
+      position,
+      identity_number,
+      faculty,
+      study_program,
+      semester,
+      whatsapp,
+    } = req.body || {};
+
     const cleanName = full_name !== undefined ? String(full_name).trim() : null;
-    if (cleanName !== null && !cleanName) {
+    if (req.userRole !== 'dosen' && cleanName !== null && !cleanName) {
       return res.status(400).json({ message: 'Nama lengkap tidak boleh kosong' });
     }
+
+    const opt = (v) => (v !== undefined ? (String(v || '').trim() || null) : undefined);
+    const idNum = opt(identity_number);
+    const fac = opt(faculty);
+    const prodi = opt(study_program);
+    const sem = opt(semester);
+    const wa = opt(whatsapp);
 
     let query;
     let params;
     if (req.userRole === 'admin') {
       query = `UPDATE users SET
-                 full_name  = COALESCE($2, full_name),
-                 title      = COALESCE($3, title),
-                 position   = COALESCE($4, position),
-                 updated_at = NOW()
+                 full_name       = COALESCE($2, full_name),
+                 title           = COALESCE($3, title),
+                 position        = COALESCE($4, position),
+                 identity_number = COALESCE($5, identity_number),
+                 faculty         = COALESCE($6, faculty),
+                 study_program   = COALESCE($7, study_program),
+                 semester        = COALESCE($8, semester),
+                 whatsapp        = COALESCE($9, whatsapp),
+                 updated_at      = NOW()
                WHERE id = $1 RETURNING *`;
       params = [
         req.userId,
         cleanName,
         title !== undefined ? (String(title).trim() || null) : null,
         position !== undefined ? (String(position).trim() || null) : null,
+        idNum ?? null,
+        fac ?? null,
+        prodi ?? null,
+        sem ?? null,
+        wa ?? null,
       ];
+    } else if (req.userRole === 'dosen') {
+      query = `UPDATE users SET
+                 identity_number = COALESCE($2, identity_number),
+                 faculty         = COALESCE($3, faculty),
+                 study_program   = COALESCE($4, study_program),
+                 whatsapp        = COALESCE($5, whatsapp),
+                 updated_at      = NOW()
+               WHERE id = $1 RETURNING *`;
+      params = [req.userId, idNum ?? null, fac ?? null, prodi ?? null, wa ?? null];
     } else {
       query = `UPDATE users SET
-                 full_name  = COALESCE($2, full_name),
-                 updated_at = NOW()
+                 full_name       = COALESCE($2, full_name),
+                 identity_number = COALESCE($3, identity_number),
+                 faculty         = COALESCE($4, faculty),
+                 study_program   = COALESCE($5, study_program),
+                 semester        = COALESCE($6, semester),
+                 whatsapp        = COALESCE($7, whatsapp),
+                 updated_at      = NOW()
                WHERE id = $1 RETURNING *`;
-      params = [req.userId, cleanName];
+      params = [req.userId, cleanName, idNum ?? null, fac ?? null, prodi ?? null, sem ?? null, wa ?? null];
     }
 
     const { rows } = await pool.query(query, params);
     if (!rows[0]) return res.status(404).json({ message: 'User tidak ditemukan' });
     res.json(publicUser(rows[0]));
+  })
+);
+
+// POST /me/avatar  -> unggah foto profil (semua peran)
+app.post(
+  '/me/avatar',
+  requireUser,
+  uploadAvatar.single('avatar'),
+  wrap(async (req, res) => {
+    if (!req.file) return res.status(400).json({ message: 'File foto profil wajib diunggah' });
+    const valid = await isValidSignatureImage(req.file.filename, AVATAR_DIR).catch(() => false);
+    if (!valid) {
+      removeFile(req.file.filename, AVATAR_DIR);
+      return res.status(400).json({ message: 'File bukan gambar PNG atau JPG yang valid' });
+    }
+    const prev = await pool.query('SELECT avatar_path FROM users WHERE id = $1', [req.userId]);
+    if (!prev.rows[0]) {
+      removeFile(req.file.filename, AVATAR_DIR);
+      return res.status(404).json({ message: 'User tidak ditemukan' });
+    }
+    const { rows } = await pool.query(
+      'UPDATE users SET avatar_path = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
+      [req.userId, req.file.filename]
+    );
+    removeFile(prev.rows[0].avatar_path, AVATAR_DIR);
+    res.json({ message: 'Foto profil diperbarui', user: publicUser(rows[0]) });
+  })
+);
+
+// GET /me/avatar -> ambil foto profil user yang sedang login
+app.get(
+  '/me/avatar',
+  requireUser,
+  wrap(async (req, res) => {
+    const { rows } = await pool.query('SELECT avatar_path FROM users WHERE id = $1', [req.userId]);
+    if (!rows[0] || !rows[0].avatar_path)
+      return res.status(404).json({ message: 'Belum ada foto profil' });
+    res.sendFile(path.join(AVATAR_DIR, rows[0].avatar_path));
   })
 );
 
@@ -567,6 +665,179 @@ app.post(
       [targetId, hash]
     );
     res.json({ message: 'Kata sandi sementara berhasil diatur', user: publicUser(rows[0]) });
+  })
+);
+
+// ---------- referensi jabatan, fakultas, dan mahasiswa ----------
+app.get(
+  '/students',
+  requireUser,
+  requireRole('dosen', 'admin'),
+  wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT id, full_name, email FROM users WHERE role = 'mahasiswa' AND is_active = TRUE ORDER BY full_name ASC`
+    );
+    res.json(rows);
+  })
+);
+
+app.get(
+  '/positions',
+  requireUser,
+  wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT id, name, is_active, created_at, updated_at FROM positions WHERE is_active = TRUE ORDER BY name ASC`
+    );
+    res.json(rows);
+  })
+);
+
+app.get(
+  '/faculties',
+  requireUser,
+  wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT id, code, name, is_active, created_at, updated_at FROM faculties WHERE is_active = TRUE ORDER BY name ASC`
+    );
+    res.json(rows);
+  })
+);
+
+app.get(
+  '/admin/positions',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT id, name, is_active, created_at, updated_at FROM positions ORDER BY name ASC`
+    );
+    res.json(rows);
+  })
+);
+
+app.post(
+  '/admin/positions',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const name = String(req.body?.name || '').trim();
+    if (!name) return res.status(400).json({ message: 'Nama jabatan wajib diisi' });
+    try {
+      const { rows } = await pool.query(
+        `INSERT INTO positions (name) VALUES ($1) RETURNING id, name, is_active, created_at, updated_at`,
+        [name]
+      );
+      res.status(201).json(rows[0]);
+    } catch (err) {
+      if (err.code === '23505') return res.status(409).json({ message: 'Jabatan sudah terdaftar' });
+      throw err;
+    }
+  })
+);
+
+app.patch(
+  '/admin/positions/:id',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    if (!UUID.test(req.params.id)) return res.status(404).json({ message: 'Jabatan tidak ditemukan' });
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : null;
+    const is_active = req.body?.is_active !== undefined ? Boolean(req.body.is_active) : null;
+    if (name !== null && !name) return res.status(400).json({ message: 'Nama jabatan wajib diisi' });
+    try {
+      const { rows } = await pool.query(
+        `UPDATE positions SET name = COALESCE($2, name), is_active = COALESCE($3, is_active), updated_at = NOW() WHERE id = $1 RETURNING id, name, is_active, created_at, updated_at`,
+        [req.params.id, name, is_active]
+      );
+      if (!rows[0]) return res.status(404).json({ message: 'Jabatan tidak ditemukan' });
+      res.json(rows[0]);
+    } catch (err) {
+      if (err.code === '23505') return res.status(409).json({ message: 'Jabatan sudah terdaftar' });
+      throw err;
+    }
+  })
+);
+
+app.delete(
+  '/admin/positions/:id',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    if (!UUID.test(req.params.id)) return res.status(404).json({ message: 'Jabatan tidak ditemukan' });
+    const { rows } = await pool.query(`DELETE FROM positions WHERE id = $1 RETURNING id`, [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ message: 'Jabatan tidak ditemukan' });
+    res.json({ deleted: true });
+  })
+);
+
+app.get(
+  '/admin/faculties',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT id, code, name, is_active, created_at, updated_at FROM faculties ORDER BY name ASC`
+    );
+    res.json(rows);
+  })
+);
+
+app.post(
+  '/admin/faculties',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    const code = String(req.body?.code || '').trim().toUpperCase();
+    const name = String(req.body?.name || '').trim();
+    if (!code || !name) return res.status(400).json({ message: 'Kode dan nama fakultas wajib diisi' });
+    try {
+      const { rows } = await pool.query(
+        `INSERT INTO faculties (code, name) VALUES ($1, $2) RETURNING id, code, name, is_active, created_at, updated_at`,
+        [code, name]
+      );
+      res.status(201).json(rows[0]);
+    } catch (err) {
+      if (err.code === '23505') return res.status(409).json({ message: 'Kode atau nama fakultas sudah terdaftar' });
+      throw err;
+    }
+  })
+);
+
+app.patch(
+  '/admin/faculties/:id',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    if (!UUID.test(req.params.id)) return res.status(404).json({ message: 'Fakultas tidak ditemukan' });
+    const code = req.body?.code !== undefined ? String(req.body.code).trim().toUpperCase() : null;
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : null;
+    const is_active = req.body?.is_active !== undefined ? Boolean(req.body.is_active) : null;
+    if ((code !== null && !code) || (name !== null && !name)) {
+      return res.status(400).json({ message: 'Kode dan nama fakultas wajib diisi' });
+    }
+    try {
+      const { rows } = await pool.query(
+        `UPDATE faculties SET code = COALESCE($2, code), name = COALESCE($3, name), is_active = COALESCE($4, is_active), updated_at = NOW() WHERE id = $1 RETURNING id, code, name, is_active, created_at, updated_at`,
+        [req.params.id, code, name, is_active]
+      );
+      if (!rows[0]) return res.status(404).json({ message: 'Fakultas tidak ditemukan' });
+      res.json(rows[0]);
+    } catch (err) {
+      if (err.code === '23505') return res.status(409).json({ message: 'Kode atau nama fakultas sudah terdaftar' });
+      throw err;
+    }
+  })
+);
+
+app.delete(
+  '/admin/faculties/:id',
+  requireUser,
+  requireRole('admin'),
+  wrap(async (req, res) => {
+    if (!UUID.test(req.params.id)) return res.status(404).json({ message: 'Fakultas tidak ditemukan' });
+    const { rows } = await pool.query(`DELETE FROM faculties WHERE id = $1 RETURNING id`, [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ message: 'Fakultas tidak ditemukan' });
+    res.json({ deleted: true });
   })
 );
 

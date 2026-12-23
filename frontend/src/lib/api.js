@@ -78,6 +78,13 @@ export const auth = {
   updateMe: (data) => request('/api/auth/me', { method: 'PUT', json: data }),
   changePassword: (data) => request('/api/auth/change-password', { method: 'POST', json: data }),
   lecturers: () => request('/api/auth/lecturers'),
+  students: async () => {
+    if (USE_MOCK) {
+      await delay(100);
+      return store.load().users.filter((u) => u.role === 'mahasiswa' && u.is_active !== false);
+    }
+    return request('/api/auth/students');
+  },
   uploadSignature(file) {
     const fd = new FormData();
     fd.append('signature', file);
@@ -86,6 +93,15 @@ export const auth = {
   // Gambar tanda tangan butuh header Authorization, jadi diambil sebagai blob.
   async signatureUrl() {
     const res = await request('/api/auth/me/signature', { raw: true });
+    return URL.createObjectURL(await res.blob());
+  },
+  uploadAvatar(file) {
+    const fd = new FormData();
+    fd.append('avatar', file);
+    return request('/api/auth/me/avatar', { method: 'POST', body: fd });
+  },
+  async avatarUrl() {
+    const res = await request('/api/auth/me/avatar', { raw: true });
     return URL.createObjectURL(await res.blob());
   },
   logout: clearToken,
@@ -192,6 +208,231 @@ export const adminApi = {
       return store.load().requests;
     }
     return request('/api/documents/admin/all');
+  },
+  positions: async () => {
+    if (USE_MOCK) {
+      await delay(100);
+      return store.load().positions;
+    }
+    return request('/api/auth/admin/positions');
+  },
+  createPosition: async (name) => {
+    if (USE_MOCK) {
+      await delay(120);
+      const state = store.load();
+      const row = { id: `pos-${Date.now()}`, name: name.trim(), is_active: true };
+      state.positions.push(row);
+      store.save(state);
+      return row;
+    }
+    return request('/api/auth/admin/positions', { method: 'POST', json: { name } });
+  },
+  updatePosition: async (id, data) => {
+    if (USE_MOCK) {
+      await delay(120);
+      const state = store.load();
+      const p = state.positions.find((x) => x.id === id);
+      if (!p) throw new ApiError('Jabatan tidak ditemukan', 404);
+      Object.assign(p, data);
+      store.save(state);
+      return p;
+    }
+    return request(`/api/auth/admin/positions/${id}`, { method: 'PATCH', json: data });
+  },
+  deletePosition: async (id) => {
+    if (USE_MOCK) {
+      await delay(120);
+      const state = store.load();
+      state.positions = state.positions.filter((x) => x.id !== id);
+      store.save(state);
+      return { deleted: true };
+    }
+    return request(`/api/auth/admin/positions/${id}`, { method: 'DELETE' });
+  },
+  faculties: async () => {
+    if (USE_MOCK) {
+      await delay(100);
+      return store.load().faculties;
+    }
+    return request('/api/auth/admin/faculties');
+  },
+  createFaculty: async (data) => {
+    if (USE_MOCK) {
+      await delay(120);
+      const state = store.load();
+      const row = { id: `fac-${Date.now()}`, code: data.code.trim().toUpperCase(), name: data.name.trim(), is_active: true };
+      state.faculties.push(row);
+      store.save(state);
+      return row;
+    }
+    return request('/api/auth/admin/faculties', { method: 'POST', json: data });
+  },
+  updateFaculty: async (id, data) => {
+    if (USE_MOCK) {
+      await delay(120);
+      const state = store.load();
+      const f = state.faculties.find((x) => x.id === id);
+      if (!f) throw new ApiError('Fakultas tidak ditemukan', 404);
+      Object.assign(f, data);
+      store.save(state);
+      return f;
+    }
+    return request(`/api/auth/admin/faculties/${id}`, { method: 'PATCH', json: data });
+  },
+  deleteFaculty: async (id) => {
+    if (USE_MOCK) {
+      await delay(120);
+      const state = store.load();
+      state.faculties = state.faculties.filter((x) => x.id !== id);
+      store.save(state);
+      return { deleted: true };
+    }
+    return request(`/api/auth/admin/faculties/${id}`, { method: 'DELETE' });
+  },
+};
+
+export const referenceApi = {
+  positions: async () => {
+    if (USE_MOCK) {
+      await delay(80);
+      return store.load().positions.filter((p) => p.is_active !== false);
+    }
+    return request('/api/auth/positions');
+  },
+  faculties: async () => {
+    if (USE_MOCK) {
+      await delay(80);
+      return store.load().faculties.filter((f) => f.is_active !== false);
+    }
+    return request('/api/auth/faculties');
+  },
+};
+
+export const lettersApi = {
+  listSent: async () => {
+    if (USE_MOCK) {
+      await delay(100);
+      return store.load().letters;
+    }
+    return request('/api/documents/letters/sent');
+  },
+  listIncoming: async () => {
+    if (USE_MOCK) {
+      await delay(100);
+      return store.load().letters;
+    }
+    return request('/api/documents/letters/incoming');
+  },
+  send: async (data) => {
+    if (USE_MOCK) {
+      await delay(150);
+      const state = store.load();
+      const now = new Date().toISOString();
+      const row = {
+        id: `ltr-${Date.now()}`,
+        sender_id: data.sender_id || 'u-dosen-1',
+        sender_name: data.sender_name || 'Dosen',
+        sender_position: data.sender_position || 'Dosen',
+        destination_type: data.destination_type,
+        recipient_id: data.recipient_id || null,
+        recipient_name: data.recipient_name,
+        letter_type: data.letter_type || 'Surat Pemberitahuan',
+        title: data.title,
+        summary: data.summary || null,
+        attachment_name: data.file?.name || null,
+        status: data.status || 'pending',
+        created_at: now,
+        updated_at: now,
+      };
+      state.letters.unshift(row);
+      if (row.status !== 'draft') {
+        state.notifications.unshift({
+          id: `notif-${Date.now()}`,
+          category: 'incoming_letter',
+          title: row.destination_type === 'mahasiswa' ? 'Surat baru diterima' : `Surat fakultas: ${row.recipient_name}`,
+          detail: `${row.sender_name} mengirim "${row.title}".`,
+          link: '/dashboard',
+          is_read: false,
+          created_at: now,
+        });
+      }
+      store.save(state);
+      return row;
+    }
+    if (data.file) {
+      const fd = new FormData();
+      fd.append('file', data.file);
+      fd.append('destination_type', data.destination_type);
+      if (data.recipient_id) fd.append('recipient_id', data.recipient_id);
+      fd.append('recipient_name', data.recipient_name);
+      fd.append('letter_type', data.letter_type || 'Surat Pemberitahuan');
+      fd.append('title', data.title);
+      if (data.summary) fd.append('summary', data.summary);
+      fd.append('status', data.status || 'pending');
+      return request('/api/documents/letters', { method: 'POST', body: fd });
+    }
+    return request('/api/documents/letters', { method: 'POST', json: data });
+  },
+  downloadAttachment: async (id, fallbackName = 'lampiran-surat') => {
+    if (USE_MOCK) {
+      throw new ApiError('Mode contoh: unduhan lampiran hanya tersedia saat backend aktif.', 501);
+    }
+    const res = await request(`/api/documents/letters/${id}/attachment`, { raw: true });
+    const cd = res.headers.get('content-disposition') || '';
+    const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd);
+    const filename = m ? decodeURIComponent(m[1]) : fallbackName;
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  },
+  updateStatus: async (id, status) => {
+    if (USE_MOCK) {
+      await delay(120);
+      const state = store.load();
+      const row = state.letters.find((x) => x.id === id);
+      if (!row) throw new ApiError('Surat tidak ditemukan', 404);
+      row.status = status;
+      row.updated_at = new Date().toISOString();
+      store.save(state);
+      return row;
+    }
+    return request(`/api/documents/letters/${id}/status`, { method: 'PATCH', json: { status } });
+  },
+};
+
+export const notificationsApi = {
+  list: async () => {
+    if (USE_MOCK) {
+      await delay(80);
+      return store.load().notifications;
+    }
+    return request('/api/documents/notifications');
+  },
+  markRead: async (id) => {
+    if (USE_MOCK) {
+      await delay(60);
+      const state = store.load();
+      const n = state.notifications.find((x) => x.id === id);
+      if (n) n.is_read = true;
+      store.save(state);
+      return n;
+    }
+    return request(`/api/documents/notifications/${id}/read`, { method: 'PATCH' });
+  },
+  markAllRead: async () => {
+    if (USE_MOCK) {
+      await delay(60);
+      const state = store.load();
+      state.notifications.forEach((x) => { x.is_read = true; });
+      store.save(state);
+      return { ok: true };
+    }
+    return request('/api/documents/notifications/read-all', { method: 'POST' });
   },
 };
 

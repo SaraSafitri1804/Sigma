@@ -9,7 +9,7 @@ import Icon from '../../components/Icon';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi, docs } from '../../lib/api';
-import { fmtDate } from '../../lib/format';
+import { fmtDate, fmtDateTime } from '../../lib/format';
 
 const PAGE_SIZE = 7;
 const fieldCls =
@@ -105,10 +105,14 @@ export default function AllDocuments() {
               className={fieldCls}
             >
               <option value="">Semua</option>
+              <option value="draft">Draf</option>
               <option value="pending">Menunggu</option>
+              <option value="reviewing">Dalam Peninjauan</option>
               <option value="approved">Diterima</option>
               <option value="signed">Ditandatangani</option>
+              <option value="completed">Selesai</option>
               <option value="rejected">Ditolak</option>
+              <option value="cancelled">Dibatalkan</option>
               <option value="revoked">Dicabut</option>
             </select>
           </label>
@@ -145,7 +149,10 @@ export default function AllDocuments() {
                       <StatusBadge status={d.status} />
                     </td>
                     <td className="py-3.5 px-4 font-body text-body-md text-light-on-surface-variant tabular-nums whitespace-nowrap">
-                      {fmtDate(d.signed_at || d.created_at)}
+                      <div>{fmtDate(d.signed_at || d.created_at)}</div>
+                      <div className="text-label-sm text-light-on-surface-variant/80">
+                        Diperbarui: {fmtDateTime(d.updated_at || d.processed_at || d.signed_at || d.created_at)}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center justify-end gap-2">

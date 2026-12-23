@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { fullName, initials, roleLabel } from '../lib/format';
 import Icon from './Icon';
 import SigmaMark from './SigmaMark';
+import { NotificationButton, useNotificationPreview } from './NotificationPreview';
 
 const NAV_BY_ROLE = {
   mahasiswa: [
@@ -22,6 +23,7 @@ const NAV_BY_ROLE = {
   admin: [
     { to: '/dashboard', label: 'Dashboard', icon: 'home', end: true },
     { to: '/kelola-pengguna', label: 'Kelola Pengguna', icon: 'group' },
+    { to: '/kelola-referensi', label: 'Jabatan & Fakultas', icon: 'domain' },
     { to: '/semua-dokumen', label: 'Semua Dokumen', icon: 'folder_open' },
     { to: '/profil', label: 'Profil', icon: 'person' },
   ],
@@ -126,6 +128,7 @@ export function PageHeader({ title, subtitle, actions }) {
 
 export default function Layout() {
   const [open, setOpen] = useState(false);
+  const notifications = useNotificationPreview();
   const { pathname } = useLocation();
   const { user } = useAuth();
 
@@ -148,9 +151,12 @@ export default function Layout() {
             <span className="font-headline text-headline-sm">SIGMA</span>
           </div>
         </div>
+        <div className="flex items-center gap-2">
+        <NotificationButton count={notifications.count} onClick={notifications.show} dark />
         <span className="w-8 h-8 rounded-full bg-light-on-primary/20 border border-light-on-primary/40 flex items-center justify-center font-headline text-label-sm">
           {initials(user?.full_name)}
         </span>
+        </div>
       </div>
       <Sidebar open={open} onClose={() => setOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
@@ -160,6 +166,7 @@ export default function Layout() {
             <span>Ruang Kerja</span>
           </div>
           <div className="flex items-center gap-3 border-l border-light-outline-variant pl-4">
+            <NotificationButton count={notifications.count} onClick={notifications.show} />
             <div className="text-right">
               <p className="text-label-lg text-light-on-surface">{fullName(user)}</p>
               <p className="text-label-sm text-light-on-surface-variant">{user?.position || roleLabel(user?.role || 'dosen')}</p>
@@ -171,6 +178,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      {notifications.dialog}
     </div>
   );
 }

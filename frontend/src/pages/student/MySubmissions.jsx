@@ -7,7 +7,7 @@ import DownloadMenu from '../../components/DownloadMenu';
 import Pagination from '../../components/Pagination';
 import { useToast } from '../../components/Toast';
 import { docs, requestsApi } from '../../lib/api';
-import { fmtDate } from '../../lib/format';
+import { fmtDate, fmtDateTime } from '../../lib/format';
 
 const PAGE_SIZE = 8;
 const field =
@@ -108,10 +108,14 @@ export default function MySubmissions() {
           <div className="flex items-center gap-2">
             <select value={f.status} onChange={set('status')} aria-label="Filter status" className={field}>
               <option value="">Semua Status</option>
+              <option value="draft">Draf</option>
               <option value="pending">Menunggu</option>
+              <option value="reviewing">Dalam Peninjauan</option>
               <option value="approved">Diterima</option>
               <option value="signed">Ditandatangani</option>
+              <option value="completed">Selesai</option>
               <option value="rejected">Ditolak</option>
+              <option value="cancelled">Dibatalkan</option>
               <option value="revoked">Dicabut</option>
             </select>
           </div>
@@ -155,7 +159,10 @@ export default function MySubmissions() {
                       {d.lecturer_label || d.signer_name || '-'}
                     </td>
                     <td className="py-3.5 px-4 font-body text-body-md text-light-on-surface-variant tabular-nums whitespace-nowrap">
-                      {fmtDate(d.created_at || d.submitted_at)}
+                      <div>{fmtDate(d.created_at || d.submitted_at)}</div>
+                      <div className="text-label-sm text-light-on-surface-variant/80">
+                        Diperbarui: {fmtDateTime(d.updated_at || d.processed_at || d.created_at || d.submitted_at)}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4">
                       <StatusBadge status={d.status} />

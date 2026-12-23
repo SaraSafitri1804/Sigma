@@ -23,7 +23,7 @@ const ALLOWED = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'png', 'jpg
 const VALID_STATUSES = ['pending', 'approved', 'signed', 'rejected', 'revoked'];
 const H = { 'x-internal-key': INTERNAL_KEY };
 
-const DIRS = ['originals', 'pdf', 'previews', 'tmp'].reduce((o, d) => {
+const DIRS = ['originals', 'pdf', 'previews', 'letters', 'tmp'].reduce((o, d) => {
   o[d] = path.join(__dirname, 'uploads', d);
   fs.mkdirSync(o[d], { recursive: true });
   return o;
@@ -314,6 +314,19 @@ app.post('/submissions', requireUser, requireRole('mahasiswa'), upload.single('f
       throw err;
     }
 
+    // Notifikasi ke dosen tujuan
+    await pool.query(
+      `INSERT INTO notifications (user_id, target_role, category, title, detail, link) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        targetLecturerId,
+        null,
+        'incoming_request',
+        'Permintaan tanda tangan baru',
+        `${studentName} mengajukan "${docName}" (${docType}).`,
+        '/permintaan-masuk',
+      ]
+    ).catch(() => {});
+
     res.status(201).json(publicDoc(rows[0]));
   } catch (e) {
     await Promise.all([rm(stored.originalPath), rm(stored.pdfPath)]);
@@ -390,6 +403,19 @@ app.post('/', requireUser, requireRole('dosen'), upload.single('file'), wrap(asy
         stored.pageCount, stored.fileHash,
       ]
     );
+    // Notifikasi ke dosen tujuan
+    await pool.query(
+      `INSERT INTO notifications (user_id, target_role, category, title, detail, link) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        targetLecturerId,
+        null,
+        'incoming_request',
+        'Permintaan tanda tangan baru',
+        `${studentName} mengajukan "${docName}" (${docType}).`,
+        '/permintaan-masuk',
+      ]
+    ).catch(() => {});
+
     res.status(201).json(publicDoc(rows[0]));
   } catch (e) {
     await Promise.all([rm(stored.originalPath), rm(stored.pdfPath)]);
@@ -409,6 +435,179 @@ app.get('/', requireUser, wrap(async (req, res) => {
   }
   const { rows } = await pool.query(query, params);
   res.json(rows.map(publicDoc));
+}));
+
+// ---------- surat masuk & terkirim (letters) ----------
+const LETTER_STATUSES = ['draft', 'pending', 'reviewing', 'completed', 'rejected', 'cancelled'];
+
+app.get('/letters/sent', requireUser, requireRole('dosen', 'admin'), wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT * FROM letters WHERE sender_id = $1 ORDER BY updated_at DESC',
+    [req.userId]
+  );
+  res.json(rows);
+}));
+
+app.get('/letters/incoming', requireUser, wrap(async (req, res) => {
+  if (req.userRole === 'admin') {
+    const { rows } = await pool.query('SELECT * FROM letters ORDER BY updated_at DESC');
+    return res.json(rows);
+  }
+  const { rows } = await pool.query(
+    `SELECT * FROM letters WHERE recipient_id = $1 OR destination_type = 'fakultas' ORDER BY updated_at DESC`,
+    [req.userId]
+  );
+  res.json(rows);
+}));
+
+app.post('/letters', requireUser, requireRole('dosen', 'admin'), upload.single('file'), wrap(async (req, res) => {
+  const b = req.body || {};
+  const destinationType = b.destination_type === 'fakultas' ? 'fakultas' : 'mahasiswa';
+  const recipientId = b.recipient_id && UUID.test(String(b.recipient_id)) ? String(b.recipient_id) : null;
+  const recipientName = String(b.recipient_name || '').trim().slice(0, 200);
+  const letterType = String(b.letter_type || 'Surat Pemberitahuan').trim().slice(0, 100);
+  const title = String(b.title || '').trim().slice(0, 255);
+  const summary = b.summary ? String(b.summary).trim() : null;
+  const status = LETTER_STATUSES.includes(String(b.status || '').toLowerCase())
+    ? String(b.status).toLowerCase()
+    : 'pending';
+
+  if (!recipientName || !title) {
+    if (req.file) await rm(req.file.path);
+    throw httpErr(400, 'Tujuan penerima dan judul surat wajib diisi');
+  }
+
+  let attachmentName = null;
+  let attachmentPath = null;
+  let attachmentMime = null;
+  if (req.file) {
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    const filename = `${crypto.randomUUID()}${ext}`;
+    const dest = path.join(DIRS.letters, filename);
+    await fs.promises.rename(req.file.path, dest);
+    attachmentName = req.file.originalname.slice(0, 255);
+    attachmentPath = filename;
+    attachmentMime = req.file.mimetype || 'application/octet-stream';
+  }
+
+  let senderName = 'Dosen';
+  let senderPosition = null;
+  try {
+    const sender = await callJson(`${AUTH_URL}/internal/users/${req.userId}`, {}, 'Auth Service');
+    senderName = formatFullName(sender);
+    senderPosition = sender.position || null;
+  } catch {
+    // fallback if auth lookup unavailable
+  }
+
+  const { rows } = await pool.query(
+    `INSERT INTO letters (
+       sender_id, sender_name, sender_position, destination_type,
+       recipient_id, recipient_name, letter_type, title, summary,
+       attachment_name, attachment_path, attachment_mime, status
+     )
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+    [
+      req.userId, senderName, senderPosition, destinationType,
+      recipientId, recipientName, letterType, title, summary,
+      attachmentName, attachmentPath, attachmentMime, status,
+    ]
+  );
+
+  if (status !== 'draft') {
+    await pool.query(
+      `INSERT INTO notifications (user_id, target_role, category, title, detail, link) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        destinationType === 'mahasiswa' ? recipientId : null,
+        destinationType === 'fakultas' ? 'mahasiswa' : null,
+        'incoming_letter',
+        destinationType === 'mahasiswa' ? 'Surat baru diterima' : `Surat fakultas: ${recipientName}`,
+        `${senderName} mengirim "${title}".`,
+        '/dashboard',
+      ]
+    ).catch(() => {});
+  }
+
+  res.status(201).json(rows[0]);
+}));
+
+app.get('/letters/:id/attachment', requireUser, wrap(async (req, res) => {
+  if (!UUID.test(req.params.id)) throw httpErr(404, 'Surat tidak ditemukan');
+  const found = await pool.query('SELECT * FROM letters WHERE id = $1', [req.params.id]);
+  const letter = found.rows[0];
+  if (!letter || !letter.attachment_path) throw httpErr(404, 'Lampiran surat tidak ditemukan');
+  const allowed =
+    req.userRole === 'admin' ||
+    letter.sender_id === req.userId ||
+    letter.recipient_id === req.userId ||
+    letter.destination_type === 'fakultas';
+  if (!allowed) throw httpErr(403, 'Anda tidak berhak mengakses lampiran surat ini');
+  const fullPath = path.join(DIRS.letters, path.basename(letter.attachment_path));
+  if (!fs.existsSync(fullPath)) throw httpErr(404, 'Berkas lampiran tidak ditemukan di server');
+  res.download(fullPath, letter.attachment_name || path.basename(fullPath));
+}));
+
+app.patch('/letters/:id/status', requireUser, wrap(async (req, res) => {
+  if (!UUID.test(req.params.id)) throw httpErr(404, 'Surat tidak ditemukan');
+  const nextStatus = String(req.body?.status || '').toLowerCase();
+  if (!LETTER_STATUSES.includes(nextStatus)) {
+    throw httpErr(400, 'Status proses surat tidak valid');
+  }
+  const found = await pool.query('SELECT * FROM letters WHERE id = $1', [req.params.id]);
+  const letter = found.rows[0];
+  if (!letter) throw httpErr(404, 'Surat tidak ditemukan');
+  if (req.userRole !== 'admin' && letter.sender_id !== req.userId && letter.recipient_id !== req.userId) {
+    throw httpErr(403, 'Anda tidak berhak mengubah status surat ini');
+  }
+
+  const { rows } = await pool.query(
+    `UPDATE letters SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *`,
+    [req.params.id, nextStatus]
+  );
+
+  const notifyUserId = letter.sender_id === req.userId ? letter.recipient_id : letter.sender_id;
+  if (notifyUserId) {
+    await pool.query(
+      `INSERT INTO notifications (user_id, target_role, category, title, detail, link) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        notifyUserId,
+        null,
+        'status_update',
+        'Status surat diperbarui',
+        `Surat "${letter.title}" kini berstatus ${nextStatus}.`,
+        '/dashboard',
+      ]
+    ).catch(() => {});
+  }
+
+  res.json(rows[0]);
+}));
+
+// ---------- pusat notifikasi ----------
+app.get('/notifications', requireUser, wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT * FROM notifications WHERE user_id = $1 OR (user_id IS NULL AND target_role = $2) ORDER BY created_at DESC`,
+    [req.userId, req.userRole]
+  );
+  res.json(rows);
+}));
+
+app.post('/notifications/read-all', requireUser, wrap(async (req, res) => {
+  await pool.query(
+    `UPDATE notifications SET is_read = TRUE WHERE user_id = $1 OR (user_id IS NULL AND target_role = $2)`,
+    [req.userId, req.userRole]
+  );
+  res.json({ ok: true });
+}));
+
+app.patch('/notifications/:id/read', requireUser, wrap(async (req, res) => {
+  if (!UUID.test(req.params.id)) throw httpErr(404, 'Notifikasi tidak ditemukan');
+  const { rows } = await pool.query(
+    `UPDATE notifications SET is_read = TRUE WHERE id = $1 RETURNING *`,
+    [req.params.id]
+  );
+  if (!rows[0]) throw httpErr(404, 'Notifikasi tidak ditemukan');
+  res.json(rows[0]);
 }));
 
 app.get('/:id', requireUser, wrap(async (req, res) => res.json(publicDoc(await loadAccessible(req)))));

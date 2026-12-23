@@ -5,8 +5,6 @@ import Icon from './Icon';
 export const DOWNLOAD_FORMATS = [
   { key: 'pdf', label: 'PDF', icon: 'picture_as_pdf', cls: 'text-action-red' },
   { key: 'png', label: 'Gambar (PNG/JPG)', icon: 'image', cls: 'text-brand-blue' },
-  { key: 'docx', label: 'Word (.docx)', icon: 'article', cls: 'text-light-secondary' },
-  { key: 'zip', label: 'ZIP (Semua Format)', icon: 'folder_zip', cls: 'text-light-on-surface-variant' },
 ];
 
 export default function DownloadMenu({ doc, onPick, compact = false }) {

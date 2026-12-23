@@ -5,10 +5,11 @@ import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
 import Modal from '../../components/Modal';
 import Icon from '../../components/Icon';
+import LetterPreview from '../../components/LetterPreview';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { docs, requestsApi } from '../../lib/api';
-import { fmtDate, fullName } from '../../lib/format';
+import { docs, lettersApi, requestsApi } from '../../lib/api';
+import { fmtDate, fmtDateTime, fullName } from '../../lib/format';
 
 const card = 'bg-light-surface-container-lowest rounded-md shadow-[0_4px_16px_rgba(11,79,158,0.06)]';
 
@@ -77,8 +78,11 @@ export default function LecturerDashboard() {
   const toast = useToast();
   const [signedList, setSignedList] = useState(null);
   const [incoming, setIncoming] = useState(null);
+  const [sentLetters, setSentLetters] = useState(null);
+  const [incomingLetters, setIncomingLetters] = useState(null);
   const [rejectItem, setRejectItem] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [showLetterPreview, setShowLetterPreview] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -100,6 +104,16 @@ export default function LecturerDashboard() {
           setNotice('Endpoint permintaan masuk mahasiswa akan aktif setelah integrasi backend Fase 4.');
         }
       });
+
+    lettersApi
+      .listSent()
+      .then((rows) => setSentLetters(Array.isArray(rows) ? rows : []))
+      .catch(() => setSentLetters([]));
+
+    lettersApi
+      .listIncoming()
+      .then((rows) => setIncomingLetters(Array.isArray(rows) ? rows : []))
+      .catch(() => setIncomingLetters([]));
   }, []);
 
   useEffect(() => {
@@ -135,12 +149,46 @@ export default function LecturerDashboard() {
     }
   }
 
+  async function handleLetterStatus(letterId, nextStatus) {
+    try {
+      await lettersApi.updateStatus(letterId, nextStatus);
+      toast('Status surat diperbarui.');
+      loadData();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function handleDownloadAttachment(ltr) {
+    try {
+      await lettersApi.downloadAttachment(ltr.id, ltr.attachment_name || 'lampiran-surat');
+      toast('Mengunduh lampiran surat…');
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
   return (
     <>
       <PageHeader
         title="Dashboard"
-        subtitle={`Halo, ${fullName(user)}`}
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span>Halo, {fullName(user)}</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-light-primary-container px-2.5 py-0.5 text-label-sm text-light-on-primary-container">
+              <Icon name="badge" className="text-label-sm" />
+              <span>Jabatan: {user?.position || 'Dosen'}</span>
+            </span>
+            {!['Dekan', 'Kaprodi'].includes(user?.position) && (
+              <span className="text-body-sm text-light-on-surface-variant">(Peran struktural: Dekan / Kaprodi)</span>
+            )}
+          </span>
+        }
         actions={
+          <>
+          <button type="button" onClick={() => setShowLetterPreview(true)} className="inline-flex items-center gap-2 rounded-full bg-brand-blue px-4 py-2 text-label-lg text-white">
+            <Icon name="edit" /> Kirim Surat
+          </button>
           <Link
             to="/dokumen"
             className="inline-flex items-center gap-2 px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-lg shadow-sm"
@@ -148,6 +196,7 @@ export default function LecturerDashboard() {
             <Icon name="description" className="text-title-md text-brand-blue" />
             <span>Lihat Daftar Dokumen</span>
           </Link>
+          </>
         }
       />
 
@@ -241,6 +290,122 @@ export default function LecturerDashboard() {
           })()}
         </section>}
       </div>
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <article className={`${card} p-5 flex flex-col gap-3`}>
+          <header className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-headline text-headline-sm text-light-on-surface">Surat Terkirim</h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant">Surat yang dikirim ke mahasiswa atau fakultas</p>
+            </div>
+            <button type="button" onClick={() => setShowLetterPreview(true)} className="text-label-sm text-brand-blue hover:underline cursor-pointer">
+              + Kirim baru
+            </button>
+          </header>
+          {!sentLetters && <p className="text-body-sm text-light-on-surface-variant">Memuat surat terkirim…</p>}
+          {sentLetters && sentLetters.length === 0 && (
+            <p className="rounded border border-dashed border-light-outline-variant p-4 text-body-sm text-light-on-surface-variant">
+              Belum ada surat terkirim. Gunakan tombol Kirim Surat untuk mengirim ke mahasiswa atau fakultas.
+            </p>
+          )}
+          {sentLetters && sentLetters.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              {sentLetters.slice(0, 5).map((ltr) => (
+                <div key={ltr.id} className="rounded-md border border-light-outline-variant bg-white p-3.5 flex flex-col gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-body text-title-sm text-light-on-surface break-words">{ltr.title}</p>
+                      <p className="font-body text-body-sm text-light-on-surface-variant">
+                        {ltr.destination_type === 'fakultas' ? 'Fakultas' : 'Mahasiswa'}: {ltr.recipient_name} · {ltr.letter_type}
+                      </p>
+                    </div>
+                    <StatusBadge status={ltr.status} />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-light-outline-variant/60">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-body text-label-sm text-light-on-surface-variant">
+                        Diperbarui: {fmtDateTime(ltr.updated_at || ltr.created_at)}
+                      </span>
+                      {ltr.attachment_name && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadAttachment(ltr)}
+                          className="inline-flex items-center gap-1 rounded border border-light-outline-variant px-2 py-0.5 font-body text-label-sm text-brand-blue hover:bg-light-primary-container cursor-pointer"
+                        >
+                          <Icon name="attach_file" className="text-label-sm" />
+                          <span className="max-w-[140px] truncate">{ltr.attachment_name}</span>
+                        </button>
+                      )}
+                    </div>
+                    <select
+                      aria-label={`Ubah status ${ltr.title}`}
+                      value={ltr.status}
+                      onChange={(e) => handleLetterStatus(ltr.id, e.target.value)}
+                      className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1 font-body text-label-sm text-light-on-surface"
+                    >
+                      <option value="draft">Draf</option>
+                      <option value="pending">Menunggu</option>
+                      <option value="reviewing">Dalam Peninjauan</option>
+                      <option value="completed">Selesai</option>
+                      <option value="rejected">Ditolak</option>
+                      <option value="cancelled">Dibatalkan</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+
+        <article className={`${card} p-5 flex flex-col gap-3`}>
+          <header className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-headline text-headline-sm text-light-on-surface">Surat Masuk</h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant">Surat fakultas dan pemberitahuan yang diterima</p>
+            </div>
+          </header>
+          {!incomingLetters && <p className="text-body-sm text-light-on-surface-variant">Memuat surat masuk…</p>}
+          {incomingLetters && incomingLetters.length === 0 && (
+            <p className="rounded border border-dashed border-light-outline-variant p-4 text-body-sm text-light-on-surface-variant">
+              Belum ada surat masuk.
+            </p>
+          )}
+          {incomingLetters && incomingLetters.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              {incomingLetters.slice(0, 5).map((ltr) => (
+                <div key={ltr.id} className="rounded-md border border-light-outline-variant bg-white p-3.5 flex flex-col gap-1.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-body text-title-sm text-light-on-surface break-words">{ltr.title}</p>
+                      <p className="font-body text-body-sm text-light-on-surface-variant">
+                        Dari: {ltr.sender_name}{ltr.sender_position ? ` (${ltr.sender_position})` : ''}
+                      </p>
+                    </div>
+                    <StatusBadge status={ltr.status} />
+                  </div>
+                  {ltr.summary && <p className="font-body text-body-sm text-light-on-surface-variant">{ltr.summary}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-body text-label-sm text-light-on-surface-variant">
+                      Diperbarui: {fmtDateTime(ltr.updated_at || ltr.created_at)}
+                    </span>
+                    {ltr.attachment_name && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadAttachment(ltr)}
+                        className="inline-flex items-center gap-1 rounded border border-light-outline-variant px-2 py-0.5 font-body text-label-sm text-brand-blue hover:bg-light-primary-container cursor-pointer"
+                      >
+                        <Icon name="attach_file" className="text-label-sm" />
+                        <span className="max-w-[140px] truncate">{ltr.attachment_name}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+      </section>
+
+      {showLetterPreview && <LetterPreview onClose={() => setShowLetterPreview(false)} onSent={loadData} />}
       {rejectItem && (
         <RejectRequestModal
           reqItem={rejectItem}

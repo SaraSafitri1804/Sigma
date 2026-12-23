@@ -5,9 +5,26 @@ const crypto = require('crypto');
  * Supports all queries used across auth-service, document-service, and signing-service.
  */
 function createMockPool(dbName) {
+  const nowInit = new Date().toISOString();
   const state = {
     users: [],
+    positions: [
+      { id: crypto.randomUUID(), name: 'Dosen', is_active: true, created_at: nowInit, updated_at: nowInit },
+      { id: crypto.randomUUID(), name: 'Kaprodi', is_active: true, created_at: nowInit, updated_at: nowInit },
+      { id: crypto.randomUUID(), name: 'Sekretaris Prodi', is_active: true, created_at: nowInit, updated_at: nowInit },
+      { id: crypto.randomUUID(), name: 'Dekan', is_active: true, created_at: nowInit, updated_at: nowInit },
+      { id: crypto.randomUUID(), name: 'Wakil Dekan', is_active: true, created_at: nowInit, updated_at: nowInit },
+    ],
+    faculties: [
+      { id: crypto.randomUUID(), code: 'FT', name: 'Fakultas Teknik', is_active: true, created_at: nowInit, updated_at: nowInit },
+      { id: crypto.randomUUID(), code: 'FIK', name: 'Fakultas Ilmu Komputer', is_active: true, created_at: nowInit, updated_at: nowInit },
+      { id: crypto.randomUUID(), code: 'FEB', name: 'Fakultas Ekonomi dan Bisnis', is_active: true, created_at: nowInit, updated_at: nowInit },
+      { id: crypto.randomUUID(), code: 'FH', name: 'Fakultas Hukum', is_active: true, created_at: nowInit, updated_at: nowInit },
+      { id: crypto.randomUUID(), code: 'FKIP', name: 'Fakultas Keguruan dan Ilmu Pendidikan', is_active: true, created_at: nowInit, updated_at: nowInit },
+    ],
     documents: [],
+    letters: [],
+    notifications: [],
     signatures: [],
     signing_requests: [],
     signed_files: [],
@@ -20,7 +37,11 @@ function createMockPool(dbName) {
   function snapshot() {
     return {
       users: state.users.map(cloneRow),
+      positions: state.positions.map(cloneRow),
+      faculties: state.faculties.map(cloneRow),
       documents: state.documents.map(cloneRow),
+      letters: state.letters.map(cloneRow),
+      notifications: state.notifications.map(cloneRow),
       signatures: state.signatures.map(cloneRow),
       signing_requests: state.signing_requests.map(cloneRow),
       signed_files: state.signed_files.map(cloneRow),
@@ -29,7 +50,11 @@ function createMockPool(dbName) {
 
   function restore(snap) {
     state.users = snap.users;
+    state.positions = snap.positions;
+    state.faculties = snap.faculties;
     state.documents = snap.documents;
+    state.letters = snap.letters;
+    state.notifications = snap.notifications;
     state.signatures = snap.signatures;
     state.signing_requests = snap.signing_requests;
     state.signed_files = snap.signed_files;
@@ -134,7 +159,7 @@ function createMockPool(dbName) {
         return { rows: found ? [cloneRow(found)] : [], rowCount: found ? 1 : 0 };
       }
 
-      if (/^SELECT (\*|signature_path) FROM users WHERE id = \$1/i.test(q)) {
+      if (/^SELECT (\*|signature_path|avatar_path) FROM users WHERE id = \$1/i.test(q)) {
         const found = state.users.find((u) => u.id === params[0]);
         return { rows: found ? [cloneRow(found)] : [], rowCount: found ? 1 : 0 };
       }
@@ -150,6 +175,18 @@ function createMockPool(dbName) {
             position: u.position,
             email: u.email,
             has_signature: !!u.signature_path,
+          }));
+        return { rows, rowCount: rows.length };
+      }
+
+      if (/WHERE role = 'mahasiswa' AND is_active = TRUE/i.test(q)) {
+        const rows = state.users
+          .filter((u) => u.role === 'mahasiswa' && u.is_active)
+          .sort((a, b) => a.full_name.localeCompare(b.full_name))
+          .map((u) => ({
+            id: u.id,
+            full_name: u.full_name,
+            email: u.email,
           }));
         return { rows, rowCount: rows.length };
       }
@@ -177,6 +214,8 @@ function createMockPool(dbName) {
         const now = new Date().toISOString();
         if (q.includes('signature_path = $2')) {
           target.signature_path = params[1];
+        } else if (q.includes('avatar_path = $2')) {
+          target.avatar_path = params[1];
         } else if (q.includes('password_hash = $2')) {
           target.password_hash = params[1];
           target.must_change_password = q.includes('must_change_password = TRUE');
@@ -197,6 +236,27 @@ function createMockPool(dbName) {
           target.position = params[3];
         } else if (q.includes('is_active = $2')) {
           target.is_active = params[1];
+        } else if (q.includes('identity_number = COALESCE($5, identity_number)')) {
+          if (params[1] !== null && params[1] !== undefined) target.full_name = params[1];
+          if (params[2] !== null && params[2] !== undefined) target.title = params[2];
+          if (params[3] !== null && params[3] !== undefined) target.position = params[3];
+          if (params[4] !== null && params[4] !== undefined) target.identity_number = params[4];
+          if (params[5] !== null && params[5] !== undefined) target.faculty = params[5];
+          if (params[6] !== null && params[6] !== undefined) target.study_program = params[6];
+          if (params[7] !== null && params[7] !== undefined) target.semester = params[7];
+          if (params[8] !== null && params[8] !== undefined) target.whatsapp = params[8];
+        } else if (q.includes('identity_number = COALESCE($2, identity_number)')) {
+          if (params[1] !== null && params[1] !== undefined) target.identity_number = params[1];
+          if (params[2] !== null && params[2] !== undefined) target.faculty = params[2];
+          if (params[3] !== null && params[3] !== undefined) target.study_program = params[3];
+          if (params[4] !== null && params[4] !== undefined) target.whatsapp = params[4];
+        } else if (q.includes('identity_number = COALESCE($3, identity_number)')) {
+          if (params[1] !== null && params[1] !== undefined) target.full_name = params[1];
+          if (params[2] !== null && params[2] !== undefined) target.identity_number = params[2];
+          if (params[3] !== null && params[3] !== undefined) target.faculty = params[3];
+          if (params[4] !== null && params[4] !== undefined) target.study_program = params[4];
+          if (params[5] !== null && params[5] !== undefined) target.semester = params[5];
+          if (params[6] !== null && params[6] !== undefined) target.whatsapp = params[6];
         } else if (q.includes('title = COALESCE($3, title)')) {
           if (params[1] !== null && params[1] !== undefined) target.full_name = params[1];
           if (params[2] !== null && params[2] !== undefined) target.title = params[2];
@@ -472,6 +532,179 @@ function createMockPool(dbName) {
       if (/WHERE signature_id = \$1/i.test(q)) {
         const rows = state.signed_files
           .filter((f) => f.signature_id === params[0])
+          .map(cloneRow);
+        return { rows, rowCount: rows.length };
+      }
+    }
+
+    // ======================== POSITIONS ========================
+    if (/FROM positions\b/i.test(q) || /INTO positions\b/i.test(q) || /^UPDATE positions\b/i.test(q)) {
+      if (/^INSERT INTO positions\b/i.test(q)) {
+        const now = new Date().toISOString();
+        const name = String(params[0] || '').trim();
+        if (state.positions.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+          const err = new Error('duplicate key value violates unique constraint "positions_name_key"');
+          err.code = '23505';
+          throw err;
+        }
+        const row = { id: crypto.randomUUID(), name, is_active: true, created_at: now, updated_at: now };
+        state.positions.push(row);
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/^UPDATE positions\b/i.test(q)) {
+        const [id, name, is_active] = params;
+        const row = state.positions.find((p) => p.id === id);
+        if (!row) return { rows: [], rowCount: 0 };
+        if (name !== undefined && name !== null) row.name = String(name).trim();
+        if (is_active !== undefined && is_active !== null) row.is_active = Boolean(is_active);
+        row.updated_at = new Date().toISOString();
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/^DELETE FROM positions\b/i.test(q)) {
+        const idx = state.positions.findIndex((p) => p.id === params[0]);
+        if (idx === -1) return { rows: [], rowCount: 0 };
+        const [removed] = state.positions.splice(idx, 1);
+        return { rows: [cloneRow(removed)], rowCount: 1 };
+      }
+      if (/WHERE is_active = TRUE/i.test(q)) {
+        const rows = state.positions.filter((p) => p.is_active).sort((a, b) => a.name.localeCompare(b.name)).map(cloneRow);
+        return { rows, rowCount: rows.length };
+      }
+      const rows = [...state.positions].sort((a, b) => a.name.localeCompare(b.name)).map(cloneRow);
+      return { rows, rowCount: rows.length };
+    }
+
+    // ======================== FACULTIES ========================
+    if (/FROM faculties\b/i.test(q) || /INTO faculties\b/i.test(q) || /^UPDATE faculties\b/i.test(q)) {
+      if (/^INSERT INTO faculties\b/i.test(q)) {
+        const now = new Date().toISOString();
+        const code = String(params[0] || '').trim().toUpperCase();
+        const name = String(params[1] || '').trim();
+        if (state.faculties.some((f) => f.code.toUpperCase() === code || f.name.toLowerCase() === name.toLowerCase())) {
+          const err = new Error('duplicate key value violates unique constraint');
+          err.code = '23505';
+          throw err;
+        }
+        const row = { id: crypto.randomUUID(), code, name, is_active: true, created_at: now, updated_at: now };
+        state.faculties.push(row);
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/^UPDATE faculties\b/i.test(q)) {
+        const [id, code, name, is_active] = params;
+        const row = state.faculties.find((f) => f.id === id);
+        if (!row) return { rows: [], rowCount: 0 };
+        if (code !== undefined && code !== null) row.code = String(code).trim().toUpperCase();
+        if (name !== undefined && name !== null) row.name = String(name).trim();
+        if (is_active !== undefined && is_active !== null) row.is_active = Boolean(is_active);
+        row.updated_at = new Date().toISOString();
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/^DELETE FROM faculties\b/i.test(q)) {
+        const idx = state.faculties.findIndex((f) => f.id === params[0]);
+        if (idx === -1) return { rows: [], rowCount: 0 };
+        const [removed] = state.faculties.splice(idx, 1);
+        return { rows: [cloneRow(removed)], rowCount: 1 };
+      }
+      if (/WHERE is_active = TRUE/i.test(q)) {
+        const rows = state.faculties.filter((f) => f.is_active).sort((a, b) => a.name.localeCompare(b.name)).map(cloneRow);
+        return { rows, rowCount: rows.length };
+      }
+      const rows = [...state.faculties].sort((a, b) => a.name.localeCompare(b.name)).map(cloneRow);
+      return { rows, rowCount: rows.length };
+    }
+
+    // ======================== LETTERS ========================
+    if (/FROM letters\b/i.test(q) || /INTO letters\b/i.test(q) || /^UPDATE letters\b/i.test(q)) {
+      if (/^INSERT INTO letters\b/i.test(q)) {
+        const now = new Date().toISOString();
+        const [
+          sender_id, sender_name, sender_position, destination_type,
+          recipient_id, recipient_name, letter_type, title, summary,
+          attachment_name, attachment_path, attachment_mime, status,
+        ] = params;
+        const row = {
+          id: crypto.randomUUID(),
+          sender_id,
+          sender_name,
+          sender_position: sender_position || null,
+          destination_type,
+          recipient_id: recipient_id || null,
+          recipient_name,
+          letter_type: letter_type || 'Surat Pemberitahuan',
+          title,
+          summary: summary || null,
+          attachment_name: attachment_name || null,
+          attachment_path: attachment_path || null,
+          attachment_mime: attachment_mime || null,
+          status: status || 'pending',
+          created_at: now,
+          updated_at: now,
+        };
+        state.letters.unshift(row);
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/^UPDATE letters\b/i.test(q)) {
+        const [id, status] = params;
+        const row = state.letters.find((l) => l.id === id);
+        if (!row) return { rows: [], rowCount: 0 };
+        row.status = status;
+        row.updated_at = new Date().toISOString();
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/WHERE id = \$1/i.test(q)) {
+        const row = state.letters.find((l) => l.id === params[0]);
+        return { rows: row ? [cloneRow(row)] : [], rowCount: row ? 1 : 0 };
+      }
+      if (/WHERE sender_id = \$1/i.test(q)) {
+        const rows = state.letters.filter((l) => l.sender_id === params[0]).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).map(cloneRow);
+        return { rows, rowCount: rows.length };
+      }
+      if (/WHERE recipient_id = \$1/i.test(q)) {
+        const rows = state.letters.filter((l) => l.recipient_id === params[0] || l.destination_type === 'fakultas').sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).map(cloneRow);
+        return { rows, rowCount: rows.length };
+      }
+      const rows = [...state.letters].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).map(cloneRow);
+      return { rows, rowCount: rows.length };
+    }
+
+    // ======================== NOTIFICATIONS ========================
+    if (/FROM notifications\b/i.test(q) || /INTO notifications\b/i.test(q) || /^UPDATE notifications\b/i.test(q)) {
+      if (/^INSERT INTO notifications\b/i.test(q)) {
+        const now = new Date().toISOString();
+        const [user_id, target_role, category, title, detail, link] = params;
+        const row = {
+          id: crypto.randomUUID(),
+          user_id: user_id || null,
+          target_role: target_role || null,
+          category: category || 'academic',
+          title,
+          detail,
+          link: link || null,
+          is_read: false,
+          created_at: now,
+        };
+        state.notifications.unshift(row);
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/UPDATE notifications SET is_read = TRUE WHERE id = \$1/i.test(q)) {
+        const row = state.notifications.find((n) => n.id === params[0]);
+        if (!row) return { rows: [], rowCount: 0 };
+        row.is_read = true;
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/UPDATE notifications SET is_read = TRUE/i.test(q)) {
+        state.notifications.forEach((n) => {
+          if (n.user_id === params[0] || (!n.user_id && n.target_role === params[1])) {
+            n.is_read = true;
+          }
+        });
+        return { rows: [], rowCount: 1 };
+      }
+      if (/SELECT \* FROM notifications WHERE/i.test(q)) {
+        const [uid, role] = params;
+        const rows = state.notifications
+          .filter((n) => n.user_id === uid || (!n.user_id && n.target_role === role))
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
           .map(cloneRow);
         return { rows, rowCount: rows.length };
       }
