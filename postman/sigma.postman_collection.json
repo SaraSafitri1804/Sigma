@@ -4,16 +4,62 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:3000" },
-    { "key": "studentToken", "value": "" },
-    { "key": "lecturerToken", "value": "" },
-    { "key": "adminToken", "value": "" },
-    { "key": "studentId", "value": "" },
-    { "key": "lecturerId", "value": "" },
-    { "key": "documentId", "value": "" },
-    { "key": "requestId", "value": "" },
-    { "key": "signatureId", "value": "" },
-    { "key": "verifyToken", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "studentToken",
+      "value": ""
+    },
+    {
+      "key": "lecturerToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    },
+    {
+      "key": "lecturerId",
+      "value": ""
+    },
+    {
+      "key": "documentId",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "signatureId",
+      "value": ""
+    },
+    {
+      "key": "verifyToken",
+      "value": ""
+    },
+    {
+      "key": "positionId",
+      "value": ""
+    },
+    {
+      "key": "facultyId",
+      "value": ""
+    },
+    {
+      "key": "letterId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -34,9 +80,21 @@
             "body": {
               "mode": "formdata",
               "formdata": [
-                { "key": "full_name", "value": "Siti Aminah", "type": "text" },
-                { "key": "email", "value": "siti.mahasiswa@kampus.ac.id", "type": "text" },
-                { "key": "password", "value": "rahasia123", "type": "text" }
+                {
+                  "key": "full_name",
+                  "value": "Siti Aminah",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "siti.mahasiswa@kampus.ac.id",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "rahasia123",
+                  "type": "text"
+                }
               ]
             }
           },
@@ -59,7 +117,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/auth/login",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@sigma.ac.id\",\n  \"password\": \"ganti-password-admin-yang-kuat\"\n}"
@@ -83,7 +146,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/auth/login",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"budi.dosen@kampus.ac.id\",\n  \"password\": \"dosenAwal123\"\n}"
@@ -110,9 +178,20 @@
             "url": "{{baseUrl}}/api/auth/change-password",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"current_password\": \"dosenAwal123\",\n  \"new_password\": \"dosenBaru123\"\n}"
@@ -126,7 +205,84 @@
             "url": "{{baseUrl}}/api/auth/me",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Perbarui Profil Saya (Mahasiswa/Dosen/Admin)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Siti Aminah\",\n  \"identity_number\": \"230101001\",\n  \"faculty\": \"Fakultas Ilmu Komputer\",\n  \"study_program\": \"Teknik Informatika\",\n  \"semester\": \"6\",\n  \"whatsapp\": \"081234567890\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Upload / Ganti Foto Profil",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/me/avatar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "avatar",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lihat Foto Profil Saya",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me/avatar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -137,11 +293,23 @@
             "url": "{{baseUrl}}/api/auth/me/signature",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "body": {
               "mode": "formdata",
-              "formdata": [{ "key": "signature", "type": "file", "src": [] }]
+              "formdata": [
+                {
+                  "key": "signature",
+                  "type": "file",
+                  "src": []
+                }
+              ]
             }
           }
         },
@@ -152,7 +320,13 @@
             "url": "{{baseUrl}}/api/auth/me/signature",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -168,7 +342,13 @@
             "url": "{{baseUrl}}/api/auth/admin/users",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -179,9 +359,20 @@
             "url": "{{baseUrl}}/api/auth/admin/users",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"full_name\": \"Dr. Budi Santoso\",\n  \"title\": \"M.Kom.\",\n  \"position\": \"Kaprodi\",\n  \"email\": \"budi.dosen@kampus.ac.id\",\n  \"password\": \"dosenAwal123\"\n}"
@@ -207,9 +398,20 @@
             "url": "{{baseUrl}}/api/auth/admin/users/{{studentId}}",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"full_name\": \"Siti Aminah, S.Kom.\",\n  \"email\": \"siti.mahasiswa@kampus.ac.id\"\n}"
@@ -223,9 +425,20 @@
             "url": "{{baseUrl}}/api/auth/admin/users/{{studentId}}/reset-password",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"new_password\": \"sandiSementara123\"\n}"
@@ -239,9 +452,20 @@
             "url": "{{baseUrl}}/api/auth/admin/users/{{studentId}}/role",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"role\": \"dosen\",\n  \"title\": \"M.T.I.\",\n  \"position\": \"Dosen\"\n}"
@@ -255,9 +479,20 @@
             "url": "{{baseUrl}}/api/auth/admin/users/{{studentId}}/status",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"is_active\": false\n}"
@@ -271,7 +506,213 @@
             "url": "{{baseUrl}}/api/documents/admin/all",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Daftar Jabatan (Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/admin/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tambah Jabatan (Admin)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/admin/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ketua Senat\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j.id) pm.collectionVariables.set('positionId', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah / Nonaktifkan Jabatan (Admin)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/auth/admin/positions/{{positionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Hapus Jabatan (Admin)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/auth/admin/positions/{{positionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Daftar Fakultas (Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/admin/faculties",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tambah Fakultas (Admin)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/admin/faculties",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"FMIPA\",\n  \"name\": \"Fakultas MIPA\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j.id) pm.collectionVariables.set('facultyId', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah / Nonaktifkan Fakultas (Admin)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/auth/admin/faculties/{{facultyId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Hapus Fakultas (Admin)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/auth/admin/faculties/{{facultyId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -287,7 +728,13 @@
             "url": "{{baseUrl}}/api/auth/lecturers",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -310,17 +757,47 @@
             "url": "{{baseUrl}}/api/documents/submissions",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "body": {
               "mode": "formdata",
               "formdata": [
-                { "key": "file", "type": "file", "src": [] },
-                { "key": "name", "value": "KELAS PELATIHAN HARDWARE RAKIT PC", "type": "text" },
-                { "key": "type", "value": "Persetujuan KProdi", "type": "text" },
-                { "key": "field_of_study", "value": "Teknik Informatika", "type": "text" },
-                { "key": "target_lecturer_id", "value": "{{lecturerId}}", "type": "text" },
-                { "key": "additional_info", "value": "Lab Jaringan", "type": "text" }
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "name",
+                  "value": "KELAS PELATIHAN HARDWARE RAKIT PC",
+                  "type": "text"
+                },
+                {
+                  "key": "type",
+                  "value": "Persetujuan KProdi",
+                  "type": "text"
+                },
+                {
+                  "key": "field_of_study",
+                  "value": "Teknik Informatika",
+                  "type": "text"
+                },
+                {
+                  "key": "target_lecturer_id",
+                  "value": "{{lecturerId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "additional_info",
+                  "value": "Lab Jaringan",
+                  "type": "text"
+                }
               ]
             }
           },
@@ -344,7 +821,13 @@
             "url": "{{baseUrl}}/api/documents/submissions",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -355,9 +838,60 @@
             "url": "{{baseUrl}}/api/signatures/{{signatureId}}/download?format=pdf",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
+        },
+        {
+          "name": "Convert Document to PDF",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/documents/convert",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code valid (200 berhasil, 400 file tidak valid, 500 konversi gagal)\", function () {",
+                  "  pm.expect([200, 400, 500]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Content-Type adalah application/pdf\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -371,7 +905,13 @@
             "url": "{{baseUrl}}/api/signatures/requests/incoming",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -397,7 +937,13 @@
             "url": "{{baseUrl}}/api/documents/{{documentId}}/preview/1",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -408,7 +954,13 @@
             "url": "{{baseUrl}}/api/signatures/requests/{{requestId}}/approve",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -419,9 +971,20 @@
             "url": "{{baseUrl}}/api/signatures/requests/{{requestId}}/reject",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Format surat belum sesuai\"\n}"
@@ -435,9 +998,20 @@
             "url": "{{baseUrl}}/api/signatures",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"document_id\": \"{{documentId}}\",\n  \"label\": \"Mengetahui, Kaprodi\",\n  \"page\": 1,\n  \"x\": 0.85,\n  \"y\": 0.85,\n  \"qr_page\": 1,\n  \"qr_x\": 0.55,\n  \"qr_y\": 0.85\n}"
@@ -463,7 +1037,13 @@
             "url": "{{baseUrl}}/api/signatures",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -474,7 +1054,13 @@
             "url": "{{baseUrl}}/api/signatures/{{signatureId}}/download?format=pdf",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -485,29 +1071,13 @@
             "url": "{{baseUrl}}/api/signatures/{{signatureId}}/download?format=png",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
-            }
-          }
-        },
-        {
-          "name": "Unduh Word (.docx)",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/signatures/{{signatureId}}/download?format=docx",
-            "auth": {
-              "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
-            }
-          }
-        },
-        {
-          "name": "Unduh ZIP Semua Format",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/signatures/{{signatureId}}/download?format=zip",
-            "auth": {
-              "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -518,9 +1088,20 @@
             "url": "{{baseUrl}}/api/signatures/{{signatureId}}/revoke",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
             },
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Salah penulisan nama\"\n}"
@@ -546,7 +1127,13 @@
             "url": "{{baseUrl}}/api/verify/{{verifyToken}}/check-file",
             "body": {
               "mode": "formdata",
-              "formdata": [{ "key": "file", "type": "file", "src": [] }]
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
             }
           }
         },
@@ -567,7 +1154,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/auth/register",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"full_name\": \"Ilegal Dosen\",\n  \"email\": \"ilegal.dosen@kampus.ac.id\",\n  \"password\": \"rahasia123\",\n  \"role\": \"dosen\"\n}"
@@ -581,7 +1173,13 @@
             "url": "{{baseUrl}}/api/signatures",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -592,7 +1190,13 @@
             "url": "{{baseUrl}}/api/auth/admin/users",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -603,7 +1207,284 @@
             "url": "{{baseUrl}}/api/auth/admin/users",
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{lecturerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Surat Akademik & Pusat Notifikasi",
+      "item": [
+        {
+          "name": "Daftar Mahasiswa Aktif (Dosen/Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/students",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Daftar Jabatan Aktif (Referensi)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Daftar Fakultas Aktif (Referensi)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/faculties",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Kirim Surat ke Mahasiswa / Fakultas (dengan Lampiran)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/documents/letters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "destination_type",
+                  "value": "mahasiswa",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_id",
+                  "value": "{{studentId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_name",
+                  "value": "Siti Aminah",
+                  "type": "text"
+                },
+                {
+                  "key": "letter_type",
+                  "value": "Surat Undangan",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Undangan Bimbingan Skripsi",
+                  "type": "text"
+                },
+                {
+                  "key": "summary",
+                  "value": "Mohon hadir pada sesi bimbingan.",
+                  "type": "text"
+                },
+                {
+                  "key": "status",
+                  "value": "pending",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j.id) pm.collectionVariables.set('letterId', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar Surat Terkirim (Dosen/Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/documents/letters/sent",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Daftar Surat Masuk (Mahasiswa/Dosen/Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/documents/letters/incoming",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unduh Lampiran Surat",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/documents/letters/{{letterId}}/attachment",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Perbarui Status Proses Surat",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/documents/letters/{{letterId}}/status",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Daftar Notifikasi Saya",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/documents/notifications",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (Array.isArray(j) && j[0]?.id) pm.collectionVariables.set('notificationId', j[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tandai Satu Notifikasi Dibaca",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/documents/notifications/{{notificationId}}/read",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tandai Semua Notifikasi Dibaca",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/documents/notifications/read-all",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         }

@@ -46,7 +46,7 @@ app.post('/preview', upload.single('pdf'), wrap(async (req, res) => {
   res.type('image/png').send(png);
 }));
 
-// tempel tanda tangan + QR + halaman deskripsi
+// tempel tanda tangan + QR langsung pada halaman dokumen asli
 app.post('/render', upload.fields([{ name: 'pdf', maxCount: 1 }, { name: 'signature', maxCount: 1 }]), wrap(async (req, res) => {
   need(req, 'pdf', 'signature');
   const b = req.body;

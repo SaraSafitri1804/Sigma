@@ -227,9 +227,9 @@ export default function SignDocument() {
         page: sigPage,
         x: +sigPos.x.toFixed(4),
         y: +sigPos.y.toFixed(4),
-        qrPage,
-        qrX: +qrPos.x.toFixed(4),
-        qrY: +qrPos.y.toFixed(4),
+        qrPage: page,
+        qrX: +sigPos.x.toFixed(4),
+        qrY: +sigPos.y.toFixed(4),
         user,
         skipMetadataUpdate: isFromRequest,
       });
@@ -467,82 +467,50 @@ export default function SignDocument() {
                   className="p-0 rounded cursor-move focus-visible:ring-2 focus-visible:ring-brand-blue"
                 >
                   <div
-                    style={{ width: 148, height: 92, zoom }}
-                    className={`p-1 rounded border-2 border-dashed ${
-                      activeBox === 'sig' ? 'border-brand-blue bg-light-primary-container/30' : 'border-brand-blue/70 bg-light-primary-container/20'
-                    } flex flex-col justify-between cursor-move overflow-hidden`}
+                    style={{ width: 230, height: 84, zoom }}
+                    className={`p-1.5 rounded border border-dashed ${
+                      activeBox === 'sig' ? 'border-brand-blue bg-light-primary-container/25' : 'border-brand-blue/65 bg-light-primary-container/15'
+                    } flex items-center gap-3 cursor-move overflow-hidden`}
                   >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-body text-[9px] leading-tight font-semibold text-light-on-surface truncate">
-                        {label || 'Mengetahui'}
+                    <div className="w-[68px] shrink-0 flex flex-col items-center justify-center gap-1">
+                      <div className="w-[58px] h-[58px] bg-white p-0.5 flex items-center justify-center">
+                        <svg viewBox="0 0 36 36" className="w-full h-full text-light-on-surface" aria-label="Pratinjau QR Code">
+                          <rect width="36" height="36" fill="white" />
+                          <path
+                            fill="currentColor"
+                            d="M2,2 h10 v10 h-10 z M4,4 v6 h6 v-6 z M6,6 h2 v2 h-2 z M24,2 h10 v10 h-10 z M26,4 v6 h6 v-6 z M28,6 h2 v2 h-2 z M2,24 h10 v10 h-10 z M4,26 v6 h6 v-6 z M6,28 h2 v2 h-2 z M14,4 h4 v2 h-4 z M16,8 h4 v4 h-4 z M14,14 h6 v4 h-6 z M22,14 h4 v2 h-4 z M28,14 h6 v4 h-6 z M4,14 h6 v4 h-6 z M14,22 h4 v6 h-4 z M20,20 h6 v4 h-6 z M28,22 h4 v4 h-4 z M22,28 h8 v4 h-8 z M14,30 h4 v4 h-4 z"
+                          />
+                        </svg>
+                      </div>
+                      <span className="font-body text-[5.3px] font-bold tracking-tight text-light-on-surface-variant text-center leading-none">
+                        SCAN UNTUK VERIFIKASI
                       </span>
-                      <Icon name="open_with" className="text-[10px] text-brand-blue shrink-0" />
                     </div>
-                    <div className="flex-1 flex items-center justify-center overflow-hidden py-0.5">
-                      {sigUrl ? (
-                        <img src={sigUrl} alt="Pratinjau gambar tanda tangan" draggable={false} className="max-h-full max-w-full object-contain" />
-                      ) : (
-                        <span className="font-body text-[8px] text-light-on-surface-variant text-center leading-tight">
-                          Belum ada tanda tangan
-                        </span>
-                      )}
+                    <div className="flex-1 min-w-0 h-full flex flex-col justify-between py-0.5">
+                      <p className="font-body text-[9px] font-semibold text-light-on-surface leading-tight truncate">
+                        {label || 'Mengetahui, Dosen'}
+                      </p>
+                      <div className="flex-1 flex items-center justify-start overflow-hidden py-0.5">
+                        {sigUrl ? (
+                          <img src={sigUrl} alt="Pratinjau gambar tanda tangan" draggable={false} className="max-h-full max-w-full object-contain" />
+                        ) : (
+                          <span className="font-body text-[7.5px] italic text-light-on-surface-variant leading-tight">
+                            [Representasi visual tanda tangan]
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-col leading-none">
+                        <span className="font-body text-[8.5px] font-semibold text-light-on-surface truncate">{fullName(user)}</span>
+                        <span className="font-body text-[7px] text-light-on-surface-variant truncate">{user?.position || 'Penanda Tangan'}</span>
+                      </div>
                     </div>
-                    <div className="flex flex-col leading-none">
-                      <span className="font-body text-[8px] font-semibold text-light-on-surface truncate">{fullName(user)}</span>
-                      {user?.position && (
-                        <span className="font-body text-[7.5px] text-light-on-surface-variant truncate">{user.position}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {qrPage === page && (
-                <div
-                  ref={qrBoxRef}
-                  tabIndex={0}
-                  role="button"
-                  aria-label="Kotak QR Code. Geser dengan mouse, jari, atau tombol panah."
-                  onPointerDown={(e) => onDown('qr', e)}
-                  onPointerMove={onMove}
-                  onPointerUp={onUp}
-                  onPointerCancel={onUp}
-                  onKeyDown={(e) => onKey('qr', e)}
-                  style={{
-                    position: 'absolute',
-                    left: `${qrPos.x * 100}%`,
-                    top: `${qrPos.y * 100}%`,
-                    transform: `translate(-${qrPos.x * 100}%, -${qrPos.y * 100}%)`,
-                    touchAction: 'none',
-                    zIndex: activeBox === 'qr' ? 20 : 10,
-                  }}
-                  className="p-0 rounded cursor-move focus-visible:ring-2 focus-visible:ring-status-valid"
-                >
-                  <div
-                    style={{ width: 76, height: 84, zoom }}
-                    className={`p-1 rounded border-2 border-dashed ${
-                      activeBox === 'qr' ? 'border-status-valid bg-status-valid-container/40' : 'border-status-valid/75 bg-status-valid-container/25'
-                    } flex flex-col items-center justify-between cursor-move overflow-hidden`}
-                  >
-                    <div className="w-[64px] h-[64px] bg-light-surface-container-lowest rounded-sm p-0.5 flex items-center justify-center relative">
-                      <svg viewBox="0 0 36 36" className="w-full h-full text-light-on-surface" aria-label="Pratinjau QR Code">
-                        <rect width="36" height="36" fill="white" />
-                        <path
-                          fill="currentColor"
-                          d="M2,2 h10 v10 h-10 z M4,4 v6 h6 v-6 z M6,6 h2 v2 h-2 z M24,2 h10 v10 h-10 z M26,4 v6 h6 v-6 z M28,6 h2 v2 h-2 z M2,24 h10 v10 h-10 z M4,26 v6 h6 v-6 z M6,28 h2 v2 h-2 z M14,4 h4 v2 h-4 z M16,8 h4 v4 h-4 z M14,14 h6 v4 h-6 z M22,14 h4 v2 h-4 z M28,14 h6 v4 h-6 z M4,14 h6 v4 h-6 z M14,22 h4 v6 h-4 z M20,20 h6 v4 h-6 z M28,22 h4 v4 h-4 z M22,28 h8 v4 h-8 z M14,30 h4 v4 h-4 z"
-                        />
-                      </svg>
-                    </div>
-                    <span className="font-body text-[6.5px] leading-none text-light-on-surface font-medium truncate">
-                      Verifikasi SIGMA
-                    </span>
                   </div>
                 </div>
               )}
             </div>
           </div>
           <p className="font-body text-body-sm text-light-on-surface-variant -mt-2">
-            Geser kotak Tanda Tangan (biru) dan kotak QR Code (hijau) secara terpisah, atau klik kotak lalu gunakan tombol panah.
+            Geser blok tanda tangan elektronik ke area kosong pada halaman dokumen, atau klik blok lalu gunakan tombol panah.
           </p>
         </section>
 
@@ -551,7 +519,7 @@ export default function SignDocument() {
           <header className="flex flex-col gap-1 border-b border-light-outline-variant pb-4">
             <h2 className="font-headline text-headline-sm text-light-on-surface">Data Dokumen</h2>
             <p className="font-body text-body-sm text-light-on-surface-variant">
-              Informasi dokumen yang akan disertakan di halaman deskripsi dan verifikasi QR.
+              Informasi dokumen yang akan disertakan pada halaman verifikasi QR.
             </p>
           </header>
 

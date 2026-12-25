@@ -5,6 +5,7 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const express = require('express');
 const multer = require('multer');
+const libre = require('libreoffice-convert');
 const { PDFDocument } = require('pdf-lib');
 const pool = require('./db');
 
@@ -20,6 +21,8 @@ if (!INTERNAL_KEY) {
 
 const MAX_PAGES = 30;
 const ALLOWED = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'png', 'jpg', 'jpeg'];
+const OFFICE_ALLOWED = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'];
+const MAX_CONVERT_BYTES = 15 * 1024 * 1024;
 const VALID_STATUSES = ['pending', 'approved', 'signed', 'rejected', 'revoked'];
 const H = { 'x-internal-key': INTERNAL_KEY };
 
@@ -48,6 +51,48 @@ const upload = multer({
     );
   },
 });
+
+const convertUpload = multer({
+  storage: multer.diskStorage({
+    destination: DIRS.tmp,
+    filename: (req, file, cb) => cb(null, crypto.randomUUID() + path.extname(file.originalname).toLowerCase()),
+  }),
+  limits: { fileSize: MAX_CONVERT_BYTES },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).slice(1).toLowerCase();
+    cb(
+      OFFICE_ALLOWED.includes(ext)
+        ? null
+        : Object.assign(
+            new Error('Format file tidak didukung. Gunakan DOC, DOCX, XLS, XLSX, PPT, atau PPTX.'),
+            { status: 400 }
+          ),
+      OFFICE_ALLOWED.includes(ext)
+    );
+  },
+});
+
+function convertOfficeToPdf(buffer, originalName) {
+  const sofficeBinaryPaths = [
+    process.env.SOFFICE_PATH,
+    process.env.LIBRE_OFFICE_EXE,
+    'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
+    'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe',
+  ].filter(Boolean);
+
+  return new Promise((resolve, reject) => {
+    libre.convertWithOptions(
+      buffer,
+      '.pdf',
+      undefined,
+      { fileName: path.basename(originalName || 'document.docx'), sofficeBinaryPaths },
+      (err, done) => {
+        if (err) return reject(err);
+        resolve(done);
+      }
+    );
+  });
+}
 
 const app = express();
 app.use(express.json());
@@ -608,6 +653,52 @@ app.patch('/notifications/:id/read', requireUser, wrap(async (req, res) => {
   );
   if (!rows[0]) throw httpErr(404, 'Notifikasi tidak ditemukan');
   res.json(rows[0]);
+}));
+
+// ---------- konversi Office ke PDF (LibreOffice) ----------
+app.post('/convert', requireUser, (req, res, next) => {
+  convertUpload.single('file')(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      return res.status(400).json({
+        message: err.code === 'LIMIT_FILE_SIZE' ? 'Ukuran file maksimal 15 MB.' : err.message,
+      });
+    }
+    if (err) return next(err);
+    next();
+  });
+}, wrap(async (req, res) => {
+  if (!req.file) {
+    throw httpErr(400, 'File dokumen wajib diunggah pada field file');
+  }
+  const tmpPath = req.file.path;
+  try {
+    if (req.file.size === 0) {
+      throw httpErr(400, 'File yang diunggah kosong');
+    }
+    const inputBuf = await fs.promises.readFile(tmpPath);
+    if (!inputBuf.length) {
+      throw httpErr(400, 'File yang diunggah kosong');
+    }
+    let pdfBuf;
+    try {
+      pdfBuf = await convertOfficeToPdf(inputBuf, req.file.originalname);
+    } catch (convErr) {
+      const msg = String(convErr?.message || '');
+      console.error('[document-service:/convert] LibreOffice error:', msg);
+      if (/Could not find soffice binary|ENOENT/i.test(msg)) {
+        throw httpErr(500, 'LibreOffice (soffice.exe) tidak ditemukan di sistem.');
+      }
+      throw httpErr(500, 'Gagal mengonversi dokumen ke PDF. Pastikan file tidak rusak atau terkunci password.');
+    }
+
+    const baseName = path.basename(req.file.originalname, path.extname(req.file.originalname)) || 'dokumen';
+    const outName = `${baseName.replace(/["\r\n]/g, '')}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${outName}"`);
+    res.status(200).send(pdfBuf);
+  } finally {
+    await rm(tmpPath);
+  }
 }));
 
 app.get('/:id', requireUser, wrap(async (req, res) => res.json(publicDoc(await loadAccessible(req)))));
