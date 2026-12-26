@@ -2,25 +2,25 @@ import Icon from './Icon';
 
 const TONES = {
   blue: {
-    wrap: 'bg-brand-blue text-light-on-primary shadow-[0_4px_16px_rgba(11,79,158,0.16)]',
+    wrap: 'bg-brand-blue text-light-on-primary border border-brand-blue',
     iconWrap: 'bg-light-on-primary/15 text-light-on-primary',
     text: 'text-light-on-primary',
     sub: 'text-light-on-primary/80',
   },
   red: {
-    wrap: 'bg-action-red text-on-action-red shadow-[0_4px_16px_rgba(215,25,32,0.18)]',
+    wrap: 'bg-action-red text-on-action-red border border-action-red',
     iconWrap: 'bg-on-action-red/15 text-on-action-red',
     text: 'text-on-action-red',
     sub: 'text-on-action-red/80',
   },
   secondary: {
-    wrap: 'bg-light-secondary text-light-on-secondary shadow-[0_4px_16px_rgba(0,95,174,0.16)]',
+    wrap: 'bg-light-secondary text-light-on-secondary border border-light-secondary',
     iconWrap: 'bg-light-on-secondary/15 text-light-on-secondary',
     text: 'text-light-on-secondary',
     sub: 'text-light-on-secondary/80',
   },
   neutral: {
-    wrap: 'bg-light-surface-container-lowest text-light-on-surface shadow-[0_4px_16px_rgba(11,79,158,0.06)] border border-light-outline-variant/60',
+    wrap: 'bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant',
     iconWrap: 'bg-light-primary-container text-brand-blue',
     text: 'text-light-on-surface',
     sub: 'text-light-on-surface-variant',
@@ -40,7 +40,7 @@ export default function StatCard({ label, value, icon, hint, tone = 'neutral', l
           {hint && <span className={`font-body text-body-sm ${t.sub} truncate`}>{hint}</span>}
         </div>
       </div>
-      <div className={`w-12 h-12 rounded-md flex items-center justify-center shrink-0 ${t.iconWrap}`}>
+      <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${t.iconWrap}`}>
         <Icon name={icon} className="text-headline-md" />
       </div>
     </article>

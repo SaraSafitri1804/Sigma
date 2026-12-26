@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { PageHeader } from '../../components/Layout';
-import StatCard from '../../components/StatCard';
+import QuickAccess from '../../components/QuickAccess';
+import FilesTable, { FileName } from '../../components/FilesTable';
 import StatusBadge from '../../components/StatusBadge';
 import Modal from '../../components/Modal';
 import Icon from '../../components/Icon';
-import LetterPreview from '../../components/LetterPreview';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { docs, internshipApi, lettersApi, requestsApi } from '../../lib/api';
@@ -86,8 +86,8 @@ export default function LecturerDashboard() {
   const [showRejectInternship, setShowRejectInternship] = useState(false);
   const [busyInternship, setBusyInternship] = useState(false);
   const [rejectItem, setRejectItem] = useState(null);
-  const [selectedId, setSelectedId] = useState(null);
-  const [showLetterPreview, setShowLetterPreview] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const { version, openPrimary } = useOutletContext();
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -128,7 +128,7 @@ export default function LecturerDashboard() {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData, version]);
 
   const stats = useMemo(() => {
     const s = signedList || [];
@@ -141,10 +141,28 @@ export default function LecturerDashboard() {
     return { pending, signed: valid + revoked, rejected, revoked };
   }, [signedList, incoming]);
 
-  const pendingItems = useMemo(() => {
-    const norm = (v) => String(v || '').toLowerCase();
-    return (incoming || []).filter((r) => ['pending', 'menunggu', 'approved'].includes(norm(r.status)));
-  }, [incoming]);
+  const isPending = (status) => ['pending', 'menunggu', 'approved'].includes(String(status || '').toLowerCase());
+
+  // Permintaan yang sudah ditandatangani muncul lewat daftar tanda tangan, jadi tidak digandakan.
+  const files = useMemo(() => {
+    if (!signedList || !incoming) return null;
+    const requests = incoming
+      .filter((r) => !['signed', 'ditandatangani', 'valid'].includes(String(r.status || '').toLowerCase()))
+      .map((r) => ({
+        key: `r-${r.id}`, name: r.doc_name || r.name, requester: r.student_name || r.requester_name,
+        type: r.doc_type || r.type, updated: r.updated_at || r.created_at, status: r.status, request: r,
+      }));
+    const signed = signedList.map((d) => ({
+      key: `s-${d.id}`, name: d.name, requester: d.student_name || d.requester_name,
+      type: d.type, updated: d.revoked_at || d.updated_at || d.signed_at, status: d.status, token: d.token,
+    }));
+    return [...requests, ...signed].sort((a, b) => new Date(b.updated || 0) - new Date(a.updated || 0));
+  }, [signedList, incoming]);
+
+  const reviewRequest = (item) =>
+    navigate(`/tanda-tangani?requestId=${encodeURIComponent(item.id)}&docId=${encodeURIComponent(item.document_id)}`, {
+      state: { request: item },
+    });
 
   async function handleAcceptAndSign(item) {
     try {
@@ -227,31 +245,13 @@ export default function LecturerDashboard() {
     <>
       <PageHeader
         title="Dashboard"
-        subtitle={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <span>Halo, {fullName(user)}</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-light-primary-container px-2.5 py-0.5 text-label-sm text-light-on-primary-container">
-              <Icon name="badge" className="text-label-sm" />
-              <span>Jabatan: {user?.position || 'Dosen'}</span>
-            </span>
-            {!['Dekan', 'Kaprodi'].includes(user?.position) && (
-              <span className="text-body-sm text-light-on-surface-variant">(Peran struktural: Dekan / Kaprodi)</span>
-            )}
-          </span>
-        }
+        subtitle={`Halo, ${fullName(user)}. Jabatan: ${user?.position || 'Dosen'}.${
+          ['Dekan', 'Kaprodi'].includes(user?.position) ? '' : ' Peran struktural: Dekan / Kaprodi.'}`}
         actions={
-          <>
-          <button type="button" onClick={() => setShowLetterPreview(true)} className="inline-flex items-center gap-2 rounded-full bg-brand-blue px-4 py-2 text-label-lg text-white">
-            <Icon name="edit" /> Kirim Surat
+          <button type="button" onClick={openPrimary} aria-label="Kirim Surat" title="Kirim Surat"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-blue text-white hover:bg-accent-blue cursor-pointer">
+            <Icon name="edit" className="text-title-md" />
           </button>
-          <Link
-            to="/dokumen"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-lg shadow-sm"
-          >
-            <Icon name="description" className="text-title-md text-brand-blue" />
-            <span>Lihat Daftar Dokumen</span>
-          </Link>
-          </>
         }
       />
 
@@ -266,93 +266,48 @@ export default function LecturerDashboard() {
         </div>
       )}
 
-      <section aria-label="Statistik dosen" className="sigma-summary-strip">
-        <StatCard
-          label="Permintaan Masuk"
-          value={stats.pending}
-          hint="belum diproses"
-          icon="inbox"
-          tone="secondary"
-          loading={!incoming}
-        />
-        <StatCard
-          label="Sudah Ditandatangani"
-          value={stats.signed}
-          icon="verified"
-          tone="blue"
-          loading={!signedList}
-        />
-        <StatCard
-          label="Ditolak"
-          value={stats.rejected}
-          icon="cancel"
-          tone="neutral"
-          loading={!incoming}
-        />
-        <StatCard
-          label="Dicabut"
-          value={stats.revoked}
-          icon="block"
-          tone="red"
-          loading={!signedList}
-        />
-      </section>
+      <QuickAccess items={[
+        { title: 'Permintaan Masuk', icon: 'inbox', to: '/permintaan-masuk',
+          hint: incoming ? `${stats.pending} belum diproses, ${stats.rejected} ditolak` : 'Memuat…' },
+        { title: 'Dokumen Ditandatangani', icon: 'verified', to: '/dokumen',
+          hint: signedList ? `${stats.signed} dokumen, ${stats.revoked} dicabut` : 'Memuat…' },
+        { title: 'Surat Terkirim', icon: 'send', to: '/dashboard#surat-terkirim',
+          hint: sentLetters ? `${sentLetters.length} surat` : 'Memuat…' },
+        { title: 'Surat Masuk', icon: 'mail', to: '/dashboard#surat-masuk',
+          hint: incomingLetters ? `${incomingLetters.length} surat` : 'Memuat…' },
+      ]} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 flex flex-col gap-3">
-          <header className="flex items-center justify-between gap-3">
-            <h2 className="font-headline text-headline-sm text-light-on-surface">Permintaan Masuk</h2>
-            <Link to="/permintaan-masuk" className="text-label-sm text-brand-blue hover:underline">Lihat semua</Link>
-          </header>
-          {!incoming && <p className="rounded-lg bg-white p-5 text-body-md">Memuat permintaan…</p>}
-          {incoming && !pendingItems.length && <p className="rounded-lg bg-white p-5 text-body-md text-light-on-surface-variant">Tidak ada permintaan yang menunggu.</p>}
-          {pendingItems.slice(0, 5).map((item) => {
-            const active = (pendingItems.find((row) => row.id === selectedId) || pendingItems[0])?.id === item.id;
-            return (
-              <button key={item.id} type="button" aria-pressed={active} onClick={() => setSelectedId(item.id)}
-                className={`rounded-lg border p-4 text-left ${active ? 'bg-brand-blue border-brand-blue text-white' : 'bg-white border-light-outline-variant text-light-on-surface hover:bg-light-primary-container'}`}>
-                <div className="flex items-start gap-3">
-                  <Icon name="description" className="text-headline-md shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-title-md break-words">{item.doc_name || item.name}</p>
-                    <p className="text-body-sm mt-1">{item.student_name || item.requester_name || '—'}</p>
-                    <p className="text-label-sm mt-2">{fmtDate(item.created_at)}</p>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </section>
-        {pendingItems.length > 0 && <section className="lg:col-span-7 rounded-lg border border-light-outline-variant bg-white p-6 shadow-sm">
-          <h2 className="font-headline text-headline-sm text-light-on-surface">Detail Permintaan</h2>
-          {(() => {
-            const item = pendingItems.slice(0, 5).find((row) => row.id === selectedId) || pendingItems[0];
-            return item ? (
-              <div className="mt-5 flex flex-col gap-5">
-                <h3 className="text-headline-md">{item.doc_name || item.name}</h3>
-                <StatusBadge status={item.status} />
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-light-outline-variant pt-4">
-                  <div><dt className="text-label-sm text-light-on-surface-variant">Pengaju</dt><dd>{item.student_name || item.requester_name || '—'}</dd></div>
-                  <div><dt className="text-label-sm text-light-on-surface-variant">Tanggal</dt><dd>{fmtDate(item.created_at)}</dd></div>
-                </dl>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => navigate(`/tanda-tangani?requestId=${encodeURIComponent(item.id)}&docId=${encodeURIComponent(item.document_id)}`, { state: { request: item } })} className="rounded-full border border-light-outline-variant px-4 py-2 text-label-lg">Tinjau</button>
-                  <button type="button" onClick={() => handleAcceptAndSign(item)} className="rounded-full bg-brand-blue px-4 py-2 text-label-lg text-white">Tandatangani</button>
-                  <button type="button" onClick={() => setRejectItem(item)} className="rounded-full border border-status-revoked/40 px-4 py-2 text-label-lg text-action-red">Tolak</button>
-                </div>
-              </div>
-            ) : <p className="mt-4 text-body-md text-light-on-surface-variant">Pilih permintaan untuk melihat detail.</p>;
-          })()}
-        </section>}
-      </div>
+      <FilesTable
+        rows={files}
+        empty="Belum ada dokumen."
+        searchText={(r) => `${r.name || ''} ${r.requester || ''} ${r.type || ''}`}
+        columns={[
+          { label: 'Nama Dokumen', render: (r) => <FileName name={r.name} type={r.type} /> },
+          { label: 'Pemohon', render: (r) => r.requester || '—' },
+          { label: 'Jenis', render: (r) => r.type || '—' },
+          { label: 'Terakhir Diperbarui', render: (r) => fmtDateTime(r.updated) },
+          { label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+          { label: 'Aksi', render: (r) => (r.request ? (
+            <div className="flex gap-1.5">
+              <button type="button" className="rounded-full border border-light-outline-variant px-3 py-1.5 text-label-sm text-brand-blue hover:bg-[#EAF1FC] cursor-pointer whitespace-nowrap" onClick={() => setDetail(r.request)}>Detail</button>
+              {isPending(r.status) && (
+                <button type="button" className="rounded-full bg-brand-blue px-3 py-1.5 text-label-sm text-white cursor-pointer" onClick={() => handleAcceptAndSign(r.request)}>Tandatangani</button>
+              )}
+            </div>
+          ) : (
+            <a className="rounded-full border border-light-outline-variant px-3 py-1.5 text-label-sm text-brand-blue hover:bg-[#EAF1FC] cursor-pointer whitespace-nowrap" href={`/verify/${r.token}`} target="_blank" rel="noreferrer">Detail</a>
+          )) },
+        ]}
+      />
+
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <article className={`${card} p-5 flex flex-col gap-3`}>
+        <article id="surat-terkirim" className={`${card} border border-light-outline-variant p-5 flex flex-col gap-3 scroll-mt-20`}>
           <header className="flex items-center justify-between gap-3">
             <div>
               <h2 className="font-headline text-headline-sm text-light-on-surface">Surat Terkirim</h2>
               <p className="font-body text-body-sm text-light-on-surface-variant">Surat yang dikirim ke mahasiswa atau fakultas</p>
             </div>
-            <button type="button" onClick={() => setShowLetterPreview(true)} className="text-label-sm text-brand-blue hover:underline cursor-pointer">
+            <button type="button" onClick={openPrimary} className="text-label-sm text-brand-blue hover:underline cursor-pointer">
               + Kirim baru
             </button>
           </header>
@@ -411,7 +366,7 @@ export default function LecturerDashboard() {
           )}
         </article>
 
-        <article className={`${card} p-5 flex flex-col gap-3`}>
+        <article id="surat-masuk" className={`${card} border border-light-outline-variant p-5 flex flex-col gap-3 scroll-mt-20`}>
           <header className="flex items-center justify-between gap-3">
             <div>
               <h2 className="font-headline text-headline-sm text-light-on-surface">Surat Masuk</h2>
@@ -633,7 +588,26 @@ export default function LecturerDashboard() {
         </Modal>
       )}
 
-      {showLetterPreview && <LetterPreview onClose={() => setShowLetterPreview(false)} onSent={loadData} />}
+      {detail && (
+        <Modal
+          title="Detail Permintaan"
+          onClose={() => setDetail(null)}
+          footer={isPending(detail.status) && (
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => reviewRequest(detail)} className="rounded-full border border-light-outline-variant px-4 py-2 text-label-lg">Tinjau</button>
+              <button type="button" onClick={() => handleAcceptAndSign(detail)} className="rounded-full bg-brand-blue px-4 py-2 text-label-lg text-white">Tandatangani</button>
+              <button type="button" onClick={() => { setRejectItem(detail); setDetail(null); }} className="rounded-full border border-status-revoked/40 px-4 py-2 text-label-lg text-action-red">Tolak</button>
+            </div>
+          )}
+        >
+          <h3 className="text-headline-sm break-words">{detail.doc_name || detail.name}</h3>
+          <div><StatusBadge status={detail.status} /></div>
+          <dl className="grid grid-cols-2 gap-4">
+            <div><dt className="text-label-sm text-light-on-surface-variant">Pengaju</dt><dd>{detail.student_name || detail.requester_name || '—'}</dd></div>
+            <div><dt className="text-label-sm text-light-on-surface-variant">Tanggal</dt><dd>{fmtDate(detail.created_at)}</dd></div>
+          </dl>
+        </Modal>
+      )}
       {rejectItem && (
         <RejectRequestModal
           reqItem={rejectItem}

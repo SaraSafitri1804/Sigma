@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import { PageHeader } from '../../components/Layout';
 import StatusBadge from '../../components/StatusBadge';
 import DownloadMenu from '../../components/DownloadMenu';
 import Modal from '../../components/Modal';
 import Icon from '../../components/Icon';
+import QuickAccess from '../../components/QuickAccess';
+import FilesTable, { FileName } from '../../components/FilesTable';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { docs, lettersApi, requestsApi } from '../../lib/api';
@@ -23,7 +25,8 @@ export default function StudentDashboard() {
   const [busyLetter, setBusyLetter] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [selectedId, setSelectedId] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const { openPrimary } = useOutletContext();
 
   useEffect(() => {
     requestsApi
@@ -82,8 +85,6 @@ export default function StudentDashboard() {
       rejected: l.filter((d) => norm(d.status) === 'rejected' || norm(d.status) === 'ditolak').length,
     };
   }, [list]);
-  const recent = (list || []).slice(0, 5);
-  const selected = recent.find((item) => item.id === selectedId) || recent[0];
 
   async function handleDownload(doc, fmt) {
     try {
@@ -136,13 +137,10 @@ export default function StudentDashboard() {
         title="Dashboard"
         subtitle={`Pantau pengajuan surat Anda, ${fullName(user)}.`}
         actions={
-          <Link
-            to="/ajukan-surat"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-blue text-light-on-primary hover:bg-accent-blue transition-colors shadow-sm font-body text-label-lg"
-          >
+          <button type="button" onClick={openPrimary} aria-label="Ajukan Surat" title="Ajukan Surat"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-blue text-white hover:bg-accent-blue cursor-pointer">
             <Icon name="add" className="text-title-md" />
-            <span>Ajukan Surat</span>
-          </Link>
+          </button>
         }
       />
 
@@ -157,69 +155,29 @@ export default function StudentDashboard() {
         </div>
       )}
 
-      <section aria-label="Ringkasan pengajuan mahasiswa" className="grid grid-cols-2 sm:grid-cols-4 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg divide-x divide-light-outline-variant shadow-sm py-3">
-        {[['Total', stats.total, 'text-light-on-surface'], ['Menunggu', stats.pending, 'text-amber-700'], ['Ditandatangani', stats.signed, 'text-status-valid'], ['Ditolak', stats.rejected, 'text-light-error']].map(([label, value, tone]) => (
-          <div key={label} className="flex flex-col items-center justify-center px-2 py-1">
-            <span className={`font-headline text-headline-md tabular-nums ${tone}`}>{list ? value : '—'}</span>
-            <span className="font-body text-label-sm text-light-on-surface-variant">{label}</span>
-          </div>
-        ))}
-      </section>
+      <QuickAccess items={[
+        { title: 'Pengajuan Saya', icon: 'assignment', to: '/pengajuan-saya',
+          hint: list ? `${stats.total} total, ${stats.pending} menunggu, ${stats.rejected} ditolak` : 'Memuat…' },
+        { title: 'Surat Diterima', icon: 'mail', to: '/dashboard#surat-masuk',
+          hint: incomingLetters ? `${incomingLetters.length} surat` : 'Memuat…' },
+        { title: 'Dokumen Ditandatangani', icon: 'verified', to: '/pengajuan-saya',
+          hint: list ? `${stats.signed} dokumen` : 'Memuat…' },
+      ]} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 flex flex-col gap-3" aria-label="Pengajuan terbaru">
-          <header className="flex items-center justify-between gap-3">
-            <h2 className="font-headline text-headline-sm text-light-on-surface">Pengajuan Terbaru</h2>
-            <Link to="/pengajuan-saya" className="font-body text-label-sm text-brand-blue hover:underline">Lihat semua</Link>
-          </header>
-          {!list && <p className={`${card} p-5 text-light-on-surface-variant`}>Memuat pengajuan…</p>}
-          {list && !recent.length && <p className={`${card} p-5 text-light-on-surface-variant`}>Belum ada pengajuan surat. Pilih Ajukan Surat untuk memulai.</p>}
-          {recent.map((doc) => {
-            const active = selected?.id === doc.id;
-            return (
-              <button key={doc.id} type="button" onClick={() => setSelectedId(doc.id)} aria-pressed={active}
-                className={`rounded-lg border p-4 text-left transition-colors ${active ? 'bg-brand-blue border-brand-blue text-white' : 'bg-white border-light-outline-variant text-light-on-surface hover:bg-light-primary-container'}`}>
-                <div className="flex items-start gap-3">
-                  <Icon name="description" className="text-headline-md shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-body text-title-md break-words">{doc.name}</p>
-                    <p className={`font-body text-body-sm mt-1 ${active ? 'text-white/80' : 'text-light-on-surface-variant'}`}>{doc.lecturer_label || doc.signer_name || '—'}</p>
-                    <div className="flex flex-wrap items-center gap-2 mt-3">
-                      <StatusBadge status={doc.status} />
-                      <span className={`font-body text-label-sm ${active ? 'text-white/80' : 'text-light-on-surface-variant'}`}>{fmtDate(doc.created_at || doc.submitted_at)}</span>
-                    </div>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </section>
-        <section className="lg:col-span-7 bg-white border border-light-outline-variant rounded-lg p-6 shadow-sm" aria-label="Detail pengajuan">
-          <h2 className="font-headline text-headline-sm text-light-on-surface">Detail Dokumen</h2>
-          {selected ? (
-            <div className="flex flex-col gap-5 mt-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <h3 className="font-headline text-headline-md text-light-on-surface break-words">{selected.name}</h3>
-                <StatusBadge status={selected.status} />
-              </div>
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-light-outline-variant pt-4">
-                <div><dt className="text-label-sm text-light-on-surface-variant">Penanda Tangan Tujuan</dt><dd className="text-body-md">{selected.lecturer_label || selected.signer_name || '—'}</dd></div>
-                <div><dt className="text-label-sm text-light-on-surface-variant">Tanggal Diajukan</dt><dd className="text-body-md">{fmtDate(selected.created_at || selected.submitted_at)}</dd></div>
-              </dl>
-              {selected.rejection_reason && <p className="text-body-md text-light-error">Alasan ditolak: {selected.rejection_reason}</p>}
-              <div className="flex flex-wrap gap-2">
-                {(selected.verify_token || selected.token) && <a href={`/verify/${selected.verify_token || selected.token}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-light-outline-variant px-4 py-2 text-label-lg text-brand-blue"><Icon name="visibility" />Lihat</a>}
-                {['signed', 'ditandatangani', 'valid'].includes(String(selected.status || '').toLowerCase()) && (selected.signature_id || selected.verify_token || selected.token) && <DownloadMenu doc={selected} onPick={handleDownload} compact />}
-              </div>
-              <p className="font-body text-label-sm text-light-on-surface-variant">
-                Diperbarui: {fmtDateTime(selected.updated_at || selected.processed_at || selected.created_at || selected.submitted_at)}
-              </p>
-            </div>
-          ) : <p className="mt-4 text-body-md text-light-on-surface-variant">Pilih pengajuan untuk melihat detail.</p>}
-        </section>
-      </div>
+      <FilesTable
+        rows={list}
+        empty="Belum ada pengajuan surat. Pilih Ajukan Surat untuk memulai."
+        searchText={(d) => `${d.name || ''} ${d.lecturer_label || d.signer_name || ''}`}
+        columns={[
+          { label: 'Nama Dokumen', render: (d) => <FileName name={d.name} type={d.type} /> },
+          { label: 'Tujuan', render: (d) => d.lecturer_label || d.signer_name || '—' },
+          { label: 'Tanggal', render: (d) => fmtDate(d.created_at || d.submitted_at) },
+          { label: 'Status', render: (d) => <StatusBadge status={d.status} /> },
+          { label: 'Aksi', render: (d) => <button type="button" className="rounded-full border border-light-outline-variant px-3 py-1.5 text-label-sm text-brand-blue hover:bg-[#EAF1FC] cursor-pointer whitespace-nowrap" onClick={() => setDetail(d)}>Detail</button> },
+        ]}
+      />
 
-      <section id="surat-masuk" className={`${card} p-6 flex flex-col gap-4 scroll-mt-6`} aria-label="Surat masuk">
+      <section id="surat-masuk" className={`${card} border border-light-outline-variant p-6 flex flex-col gap-4 scroll-mt-20`} aria-label="Surat masuk">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-headline text-headline-sm text-light-on-surface">Surat Masuk</h2>
@@ -292,6 +250,29 @@ export default function StudentDashboard() {
           </div>
         )}
       </section>
+
+      {detail && (
+        <Modal title="Detail Dokumen" maxWidth="max-w-xl" onClose={() => setDetail(null)}>
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <h3 className="font-headline text-headline-md text-light-on-surface break-words">{detail.name}</h3>
+                <StatusBadge status={detail.status} />
+              </div>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-light-outline-variant pt-4">
+                <div><dt className="text-label-sm text-light-on-surface-variant">Penanda Tangan Tujuan</dt><dd className="text-body-md">{detail.lecturer_label || detail.signer_name || '—'}</dd></div>
+                <div><dt className="text-label-sm text-light-on-surface-variant">Tanggal Diajukan</dt><dd className="text-body-md">{fmtDate(detail.created_at || detail.submitted_at)}</dd></div>
+              </dl>
+              {detail.rejection_reason && <p className="text-body-md text-light-error">Alasan ditolak: {detail.rejection_reason}</p>}
+              <div className="flex flex-wrap gap-2">
+                {(detail.verify_token || detail.token) && <a href={`/verify/${detail.verify_token || detail.token}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-light-outline-variant px-4 py-2 text-label-lg text-brand-blue"><Icon name="visibility" />Lihat</a>}
+                {['signed', 'ditandatangani', 'valid'].includes(String(detail.status || '').toLowerCase()) && (detail.signature_id || detail.verify_token || detail.token) && <DownloadMenu doc={detail} onPick={handleDownload} compact />}
+              </div>
+              <p className="font-body text-label-sm text-light-on-surface-variant">
+                Diperbarui: {fmtDateTime(detail.updated_at || detail.processed_at || detail.created_at || detail.submitted_at)}
+              </p>
+            </div>
+        </Modal>
+      )}
 
       {selectedLetter && (
         <Modal

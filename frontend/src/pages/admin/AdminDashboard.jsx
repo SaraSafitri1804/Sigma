@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { PageHeader } from '../../components/Layout';
-import StatCard from '../../components/StatCard';
+import QuickAccess from '../../components/QuickAccess';
+import FilesTable, { FileName } from '../../components/FilesTable';
+import Modal from '../../components/Modal';
 import Donut from '../../components/Donut';
 import StatusBadge from '../../components/StatusBadge';
 import Icon from '../../components/Icon';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi } from '../../lib/api';
-import { fmtDate, fullName, pct, roleLabel } from '../../lib/format';
-import { ChangeRoleModal, CreateLecturerModal } from './ManageUsers';
+import { fmtDate, fmtDateTime, fullName, pct, roleLabel } from '../../lib/format';
+import { ChangeRoleModal } from './ManageUsers';
 
 const card = 'bg-light-surface-container-lowest rounded-md p-6 shadow-[0_4px_16px_rgba(11,79,158,0.06)]';
 
@@ -19,7 +21,8 @@ export default function AdminDashboard() {
   const [users, setUsers] = useState(null);
   const [docsList, setDocsList] = useState(null);
   const [notice, setNotice] = useState('');
-  const [showCreate, setShowCreate] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const { version, openPrimary } = useOutletContext();
   const [roleTarget, setRoleTarget] = useState(null);
 
   const loadAll = useCallback(() => {
@@ -44,7 +47,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+  }, [loadAll, version]);
 
   const stats = useMemo(() => {
     const u = users || [];
@@ -80,34 +83,10 @@ export default function AdminDashboard() {
         title="Dashboard"
         subtitle="Ringkasan pengguna dan dokumen."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowCreate(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded bg-brand-blue text-light-on-primary hover:bg-accent-blue font-body text-label-lg shadow-sm cursor-pointer"
-            >
-              <Icon name="person_add" className="text-title-md" />
-              <span>Buat Akun Dosen</span>
-            </button>
-            <Link
-              to="/kelola-pengguna"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-lg"
-            >
-              Kelola Pengguna
-            </Link>
-            <Link
-              to="/kelola-referensi"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-lg"
-            >
-              Jabatan & Fakultas
-            </Link>
-            <Link
-              to="/semua-dokumen"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-body text-label-lg"
-            >
-              Semua Dokumen
-            </Link>
-          </div>
+          <button type="button" onClick={openPrimary} aria-label="Buat Akun Dosen" title="Buat Akun Dosen"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-blue text-white hover:bg-accent-blue cursor-pointer">
+            <Icon name="person_add" className="text-title-md" />
+          </button>
         }
       />
 
@@ -117,13 +96,30 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      <section aria-label="Ringkasan sistem admin" className="sigma-summary-strip">
-        <StatCard label="Total Pengguna" value={stats.totalUsers} icon="group" tone="blue" loading={!users} />
-        <StatCard label="Mahasiswa" value={stats.students} icon="school" tone="secondary" loading={!users} />
-        <StatCard label="Dosen" value={stats.lecturers} icon="badge" tone="neutral" loading={!users} />
-        <StatCard label="Akun Nonaktif" value={stats.inactive} icon="person_off" tone="red" loading={!users} />
-        <StatCard label="Total Dokumen" value={stats.totalDocs} icon="description" tone="neutral" loading={!docsList} />
-      </section>
+      <QuickAccess items={[
+        { title: 'Kelola Pengguna', icon: 'group', to: '/kelola-pengguna',
+          hint: users ? `${stats.totalUsers} akun, ${stats.inactive} nonaktif` : 'Memuat…' },
+        { title: 'Data Mahasiswa', icon: 'school', to: '/kelola-pengguna',
+          hint: users ? `${stats.students} mahasiswa` : 'Memuat…' },
+        { title: 'Data Dosen', icon: 'badge', to: '/kelola-pengguna',
+          hint: users ? `${stats.lecturers} dosen` : 'Memuat…' },
+        { title: 'Semua Dokumen', icon: 'folder_open', to: '/semua-dokumen',
+          hint: docsList ? `${stats.totalDocs} dokumen` : 'Memuat…' },
+      ]} />
+
+      <FilesTable
+        rows={docsList}
+        empty="Belum ada dokumen di sistem."
+        searchText={(d) => `${d.name || ''} ${d.student_name || d.requester_name || ''} ${d.type || ''}`}
+        columns={[
+          { label: 'Nama Dokumen', render: (d) => <FileName name={d.name} type={d.type} /> },
+          { label: 'Pemilik', render: (d) => d.student_name || d.requester_name || '—' },
+          { label: 'Jenis', render: (d) => d.type || '—' },
+          { label: 'Terakhir Diperbarui', render: (d) => fmtDateTime(d.updated_at || d.signed_at || d.created_at) },
+          { label: 'Status', render: (d) => <StatusBadge status={d.status} /> },
+          { label: 'Aksi', render: (d) => <button type="button" className="rounded-full border border-light-outline-variant px-3 py-1.5 text-label-sm text-brand-blue hover:bg-[#EAF1FC] cursor-pointer whitespace-nowrap" onClick={() => setDetail(d)}>Detail</button> },
+        ]}
+      />
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <article className={`lg:col-span-4 ${card} flex flex-col gap-4`}>
@@ -239,14 +235,22 @@ export default function AdminDashboard() {
         </article>
       </section>
 
-      {showCreate && (
-        <CreateLecturerModal
-          onClose={() => setShowCreate(false)}
-          onDone={() => {
-            setShowCreate(false);
-            loadAll();
-          }}
-        />
+      {detail && (
+        <Modal title="Detail Dokumen" onClose={() => setDetail(null)}
+          footer={detail.token && (
+            <a href={`/verify/${detail.token}`} target="_blank" rel="noreferrer" className="rounded-full bg-brand-blue px-4 py-2 text-label-lg text-white">Buka Halaman Verifikasi</a>
+          )}
+        >
+          <h3 className="text-headline-sm break-words">{detail.name}</h3>
+          <div><StatusBadge status={detail.status} /></div>
+          <dl className="grid grid-cols-2 gap-4 text-body-sm">
+            <div><dt className="text-light-on-surface-variant">Pemilik</dt><dd>{detail.student_name || detail.requester_name || '—'}</dd></div>
+            <div><dt className="text-light-on-surface-variant">Jenis</dt><dd>{detail.type || '—'}</dd></div>
+            <div><dt className="text-light-on-surface-variant">Penanda Tangan</dt><dd>{detail.lecturer_name || detail.signer_name || '—'}</dd></div>
+            <div><dt className="text-light-on-surface-variant">Dibuat</dt><dd>{fmtDate(detail.created_at)}</dd></div>
+          </dl>
+          {detail.rejection_reason && <p className="text-body-sm text-action-red">Alasan penolakan: {detail.rejection_reason}</p>}
+        </Modal>
       )}
 
       {roleTarget && (

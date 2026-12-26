@@ -31,7 +31,7 @@
 .sigma-workspace select,
 .sigma-workspace textarea {
   min-width: 0;
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
 }
 
 .sigma-workspace select {
@@ -122,11 +122,11 @@
 .sigma-summary-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  padding: 0.75rem 0.25rem;
+  padding: 0.875rem 0.25rem;
   border: 1px solid #cbd5e1;
-  border-radius: 1rem;
+  border-radius: 0.75rem;
   background: white;
-  box-shadow: 0 1px 3px rgb(11 18 38 / 0.06);
+  box-shadow: none;
 }
 
 .sigma-summary-strip > article {
@@ -185,8 +185,8 @@
 .sigma-workspace main section.bg-light-surface-container-lowest,
 .sigma-workspace main section[class*="bg-light-surface-container-lowest"] {
   border: 1px solid #cbd5e1;
-  border-radius: 1rem;
-  box-shadow: 0 1px 3px rgb(11 18 38 / 0.06);
+  border-radius: 0.75rem;
+  box-shadow: none;
 }
 
 .sigma-workspace table thead {
@@ -196,10 +196,15 @@
 
 .sigma-workspace table th {
   font-weight: 600;
+  height: 3.25rem;
+}
+
+.sigma-workspace table td {
+  font-variant-numeric: tabular-nums;
 }
 
 .sigma-workspace table tbody tr:hover {
-  background: #f4f6fa;
+  background: #eaf1fc;
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus-visible,
@@ -223,4 +228,54 @@ select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visi
 
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* ---------- Ruang kerja sesuai SIGMA Design System (warna mengikuti palet SIGMA saat ini) */
+.sigma-workspace {
+  --brand-blue: 40 100 197;
+  --accent-blue: 29 78 158;
+  background: #f4f6fa;
+  color: #0b1226;
+}
+.sigma-workspace,
+.sigma-workspace .font-headline,
+.sigma-workspace .font-body { font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
+.sigma-workspace .font-mono { font-family: "JetBrains Mono", "Source Code Pro", monospace; }
+.sigma-panel {
+  background: #f4f6fa;
+  box-shadow: none;
+}
+@media (min-width: 1024px) {
+  .sigma-panel { border-radius: 0; overflow: clip; }
+}
+.sigma-workspace table thead { background: #f6f7f9; color: #5f6368; }
+.sigma-workspace table tbody tr:hover { background: #eaf1fc; }
+.sigma-folder {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 8.5rem;
+  flex-direction: column;
+  margin-top: 0.5rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0 14px 14px 14px;
+  background: #eef0f6;
+  overflow-wrap: anywhere;
+}
+.sigma-folder::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 46%;
+  height: 0.5rem;
+  border-radius: 10px 14px 0 0;
+  background: inherit;
+}
+.sigma-folder:hover { background: #dfe8f8; }
+.sigma-folder-active,
+.sigma-folder-active:hover {
+  background: #2864c5;
+  color: white;
+  box-shadow: 0 10px 22px rgb(40 100 197 / 0.3);
 }

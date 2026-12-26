@@ -59,6 +59,10 @@
     {
       "key": "notificationId",
       "value": ""
+    },
+    {
+      "key": "internshipId",
+      "value": ""
     }
   ],
   "item": [
@@ -1014,7 +1018,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"document_id\": \"{{documentId}}\",\n  \"label\": \"Mengetahui, Kaprodi\",\n  \"page\": 1,\n  \"x\": 0.85,\n  \"y\": 0.85,\n  \"qr_page\": 1,\n  \"qr_x\": 0.55,\n  \"qr_y\": 0.85\n}"
+              "raw": "{\n  \"document_id\": \"{{documentId}}\",\n  \"label\": \"Mengetahui, Kaprodi\",\n  \"page\": 1,\n  \"x\": 0.85,\n  \"y\": 0.85,\n  \"qr_page\": 1,\n  \"qr_x\": 0.55,\n  \"qr_y\": 0.85,\n  \"width\": 0.3\n}"
             }
           },
           "event": [
@@ -1399,6 +1403,23 @@
           }
         },
         {
+          "name": "Unduh / Pratinjau PDF Surat Resmi",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/documents/letters/{{letterId}}/pdf",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Perbarui Status Proses Surat",
           "request": {
             "method": "PATCH",
@@ -1482,6 +1503,128 @@
                 {
                   "key": "token",
                   "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Pengajuan Surat Magang",
+      "item": [
+        {
+          "name": "Ajukan Surat Magang (Individu / Kelompok)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/documents/internship-requests",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_lecturer_id\": \"{{lecturerId}}\",\n  \"jenis_surat\": \"Surat Pengantar Magang\",\n  \"jenis_pengajuan\": \"kelompok\",\n  \"nama_instansi\": \"PT Nusantara Digital\",\n  \"nama_penerima\": \"Bapak Hendra Gunawan\",\n  \"jabatan_penerima\": \"HRD Manager\",\n  \"tanggal_mulai\": \"2026-07-01\",\n  \"tanggal_selesai\": \"2026-09-01\",\n  \"anggota\": [\n    {\n      \"nama\": \"Citra Dewi\",\n      \"nim\": \"2301002\",\n      \"program_studi\": \"Sistem Informasi\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j.id) pm.collectionVariables.set(\"internshipId\", j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar Pengajuan Magang Saya (Mahasiswa)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/documents/internship-requests/mine",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Daftar Pengajuan Magang Masuk (Dosen/Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/documents/internship-requests/incoming",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Perbarui Status Pengajuan Magang (Dosen)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/documents/internship-requests/{{internshipId}}/status",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Diproses Dosen\",\n  \"alasan_penolakan\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Buat Surat Resmi Magang (Dosen)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/documents/internship-requests/{{internshipId}}/generate-letter",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{lecturerToken}}",
                   "type": "string"
                 }
               ]

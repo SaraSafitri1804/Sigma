@@ -7,8 +7,8 @@ const stitchConfig = {
   theme: {
     extend: {
       colors: {
-        'brand-blue': '#1638E3',
-        'accent-blue': '#001B95',
+        'brand-blue': 'rgb(var(--brand-blue, 22 56 227) / <alpha-value>)',
+        'accent-blue': 'rgb(var(--accent-blue, 0 27 149) / <alpha-value>)',
         'action-red': '#D71920',
         'on-action-red': '#FFFFFF',
         'status-valid': '#15803D',

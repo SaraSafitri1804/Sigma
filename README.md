@@ -68,7 +68,7 @@ SIGMA memisahkan label **keaslian dokumen** dari **status proses surat**:
 |---|---|---|---|
 | **Gateway** | 3000 | — | Pintu masuk tunggal, validasi JWT & status aktif, pemblokiran rute `/internal/*`, penyajian build SPA `frontend/dist` |
 | **Auth** | 3001 | `auth_db` (`users`, `positions`, `faculties`) | Registrasi mahasiswa, login, ganti sandi, profil & foto profil, gambar tanda tangan, daftar dosen/mahasiswa aktif, admin kelola pengguna, jabatan, dan fakultas |
-| **Document** | 3002 | `document_db` (`documents`, `letters`, `notifications`) | Upload pengajuan, konversi ke PDF, validasi batas ukuran/halaman, pratinjau halaman PNG, surat masuk/terkirim & lampiran, pusat notifikasi, daftar semua dokumen admin |
+| **Document** | 3002 | `document_db` (`documents`, `letters`, `notifications`, `pengajuan_surat`, `anggota_pengajuan`) | Upload pengajuan (berkas opsional), konversi Office ke PDF (LibreOffice), validasi batas ukuran/halaman, pratinjau halaman PNG, pengajuan surat magang (individu/kelompok), surat masuk/terkirim & lampiran, unduh/pratinjau PDF surat resmi, pusat notifikasi, daftar semua dokumen admin |
 | **Signing** | 3003 | `signing_db` (`signing_requests`, `signatures`, `signed_files`) | Permintaan masuk dosen (terima/tolak), penandatanganan (posisi tanda tangan & QR terpisah), token & hash SHA-256 berkas hasil, unduhan, pencabutan |
 | **QR & PDF** | 3004 | — | Konversi Office/gambar ke PDF, render halaman preview, penempelan tanda tangan & QR terpisah, halaman deskripsi, ekspor PDF & PNG |
 | **Verification** | 3005 | — | API verifikasi publik token QR dan **Cek Keaslian File** berbasis SHA-256 |
@@ -118,12 +118,14 @@ SIGMA memisahkan label **keaslian dokumen** dari **status proses surat**:
 | Admin | `GET/POST /api/auth/admin/positions`, `PATCH/DELETE .../positions/:id` | Admin | Kelola daftar jabatan |
 | Admin | `GET/POST /api/auth/admin/faculties`, `PATCH/DELETE .../faculties/:id` | Admin | Kelola daftar fakultas |
 | Admin | `GET /api/documents/admin/all` | Admin | Daftar seluruh dokumen (*read-only*) |
-| Dokumen | `GET/POST /api/documents/submissions` | Mahasiswa | Ajukan & pantau pengajuan surat |
+| Dokumen | `GET/POST /api/documents/submissions` | Mahasiswa | Ajukan & pantau pengajuan surat (file opsional) |
+| Dokumen | `POST /api/documents/convert` | Login | Konversi Office (`.doc`/`.docx`/`.xls`/`.xlsx`/`.ppt`/`.pptx`, maks. 15 MB) ke PDF via LibreOffice |
 | Dokumen | `GET /api/documents/:id/preview/:page` | Pemilik / Dosen tujuan / Admin | Pratinjau PNG per halaman |
-| Surat | `POST /api/documents/letters`, `GET .../sent`, `GET .../incoming`, `PATCH .../status`, `GET .../:id/attachment` | Dosen / Mahasiswa / Admin | Kirim surat (teks + lampiran), daftar surat masuk/terkirim, ubah status, unduh lampiran |
+| Magang | `POST /api/documents/internship-requests`, `GET .../mine`, `GET .../incoming`, `PATCH .../:id/status`, `POST .../:id/generate-letter` | Mahasiswa / Dosen / Admin | Pengajuan surat magang individu/kelompok, kelola status, dan buat surat resmi |
+| Surat | `POST /api/documents/letters`, `GET .../sent`, `GET .../incoming`, `PATCH .../status`, `GET .../:id/attachment`, `GET .../:id/pdf` | Dosen / Mahasiswa / Admin | Kirim surat resmi (multi-mahasiswa + tautan tanda tangan/QR), daftar surat masuk/terkirim, ubah status, unduh lampiran & PDF |
 | Notifikasi | `GET /api/documents/notifications`, `POST .../read-all`, `PATCH .../:id/read` | Login | Pusat notifikasi & status sudah dibaca |
 | Signing | `GET /api/signatures/requests/incoming`, `POST .../approve`, `POST .../reject` | Dosen | Terima atau tolak permintaan masuk |
-| Signing | `GET/POST /api/signatures`, `POST /api/signatures/:id/revoke` | Dosen | Daftar tanda tangan, tandatangani, cabut |
+| Signing | `GET/POST /api/signatures`, `POST /api/signatures/:id/revoke` | Dosen | Daftar tanda tangan, tandatangani (posisi & `width` relatif), cabut |
 | Signing | `GET /api/signatures/:id/download?format=pdf\|png` | Penanda tangan / Pengaju / Admin | Unduh berkas hasil |
 | Verifikasi | `GET /api/verify/:token` | Publik | Data dokumen & status (`valid` / `revoked` / `invalid`) |
 | Verifikasi | `POST /api/verify/:token/check-file` | Publik | Cocokkan SHA-256 berkas unggahan (maks. 30 MB) |

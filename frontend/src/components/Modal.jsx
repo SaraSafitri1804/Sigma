@@ -10,7 +10,7 @@ export default function Modal({ title, onClose, children, footer, maxWidth = 'ma
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-light-on-surface/50" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={`w-full ${maxWidth} bg-light-surface-container-lowest rounded-md shadow-[0_12px_40px_rgba(11,79,158,0.25)] flex flex-col max-h-[90vh]`}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={`w-full ${maxWidth} bg-light-surface-container-lowest rounded-2xl shadow-[0_8px_24px_rgba(31,41,55,0.12)] flex flex-col max-h-[90vh]`}>
         <header className="flex items-center justify-between gap-3 px-5 py-4 border-b border-light-outline-variant">
           <h2 className="font-headline text-headline-sm text-light-on-surface">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Tutup" className="w-8 h-8 rounded-full hover:bg-light-surface-container flex items-center justify-center text-light-on-surface-variant cursor-pointer">
