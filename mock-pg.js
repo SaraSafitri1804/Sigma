@@ -25,6 +25,8 @@ function createMockPool(dbName) {
     documents: [],
     letters: [],
     notifications: [],
+    pengajuan_surat: [],
+    anggota_pengajuan: [],
     signatures: [],
     signing_requests: [],
     signed_files: [],
@@ -42,6 +44,8 @@ function createMockPool(dbName) {
       documents: state.documents.map(cloneRow),
       letters: state.letters.map(cloneRow),
       notifications: state.notifications.map(cloneRow),
+      pengajuan_surat: state.pengajuan_surat.map(cloneRow),
+      anggota_pengajuan: state.anggota_pengajuan.map(cloneRow),
       signatures: state.signatures.map(cloneRow),
       signing_requests: state.signing_requests.map(cloneRow),
       signed_files: state.signed_files.map(cloneRow),
@@ -55,6 +59,8 @@ function createMockPool(dbName) {
     state.documents = snap.documents;
     state.letters = snap.letters;
     state.notifications = snap.notifications;
+    state.pengajuan_surat = snap.pengajuan_surat;
+    state.anggota_pengajuan = snap.anggota_pengajuan;
     state.signatures = snap.signatures;
     state.signing_requests = snap.signing_requests;
     state.signed_files = snap.signed_files;
@@ -187,6 +193,8 @@ function createMockPool(dbName) {
             id: u.id,
             full_name: u.full_name,
             email: u.email,
+            identity_number: u.identity_number || null,
+            study_program: u.study_program || null,
           }));
         return { rows, rowCount: rows.length };
       }
@@ -451,7 +459,7 @@ function createMockPool(dbName) {
           id, document_id, requester_id, signer_id, token, doc_name, doc_type,
           additional_info, field_of_study, original_format, page_count,
           signer_name, signer_position, label, qr_page, qr_x, qr_y, signed_at,
-          sig_x, sig_y,
+          sig_x, sig_y, sig_width,
         ] = params;
         const row = {
           id, document_id, requester_id, signer_id, token,
@@ -461,6 +469,7 @@ function createMockPool(dbName) {
           label, qr_page, qr_x, qr_y,
           sig_x: sig_x ?? qr_x,
           sig_y: sig_y ?? qr_y,
+          sig_width: sig_width ?? null,
           signed_at: signed_at instanceof Date ? signed_at.toISOString() : signed_at,
           revoked_at: null,
           revoke_reason: null,
@@ -621,6 +630,8 @@ function createMockPool(dbName) {
           sender_id, sender_name, sender_position, destination_type,
           recipient_id, recipient_name, letter_type, title, summary,
           attachment_name, attachment_path, attachment_mime, status,
+          document_id, signature_id, verify_token, file_hash,
+          recipient_nim, recipient_prodi, recipient_email, sent_at,
         ] = params;
         const row = {
           id: crypto.randomUUID(),
@@ -636,6 +647,14 @@ function createMockPool(dbName) {
           attachment_name: attachment_name || null,
           attachment_path: attachment_path || null,
           attachment_mime: attachment_mime || null,
+          document_id: document_id || null,
+          signature_id: signature_id || null,
+          verify_token: verify_token || null,
+          file_hash: file_hash || null,
+          recipient_nim: recipient_nim || null,
+          recipient_prodi: recipient_prodi || null,
+          recipient_email: recipient_email || null,
+          sent_at: sent_at || null,
           status: status || 'pending',
           created_at: now,
           updated_at: now,
@@ -706,6 +725,89 @@ function createMockPool(dbName) {
           .filter((n) => n.user_id === uid || (!n.user_id && n.target_role === role))
           .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
           .map(cloneRow);
+        return { rows, rowCount: rows.length };
+      }
+    }
+
+    // ======================== PENGAJUAN SURAT MAGANG ========================
+    if (/FROM pengajuan_surat\b/i.test(q) || /INTO pengajuan_surat\b/i.test(q) || /^UPDATE pengajuan_surat\b/i.test(q)) {
+      if (/^INSERT INTO pengajuan_surat\b/i.test(q)) {
+        const now = new Date().toISOString();
+        const [
+          mahasiswa_id, mahasiswa_nama, mahasiswa_nim, mahasiswa_prodi, mahasiswa_email,
+          target_lecturer_id, lecturer_name, lecturer_position,
+          jenis_surat, jenis_pengajuan, nama_instansi, nama_penerima, jabatan_penerima,
+          tanggal_mulai, tanggal_selesai,
+        ] = params;
+        const row = {
+          id: crypto.randomUUID(),
+          mahasiswa_id, mahasiswa_nama, mahasiswa_nim: mahasiswa_nim || null, mahasiswa_prodi: mahasiswa_prodi || null, mahasiswa_email,
+          target_lecturer_id, lecturer_name: lecturer_name || null, lecturer_position: lecturer_position || null,
+          jenis_surat: jenis_surat || 'Surat Pengantar Magang',
+          jenis_pengajuan, nama_instansi, nama_penerima, jabatan_penerima,
+          tanggal_mulai, tanggal_selesai,
+          status: 'Menunggu Persetujuan',
+          alasan_penolakan: null,
+          document_id: null,
+          signature_id: null,
+          verify_token: null,
+          created_at: now,
+          updated_at: now,
+        };
+        state.pengajuan_surat.unshift(row);
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/^UPDATE pengajuan_surat SET status = \$2, alasan_penolakan = \$3/i.test(q)) {
+        const row = state.pengajuan_surat.find((p) => p.id === params[0]);
+        if (!row) return { rows: [], rowCount: 0 };
+        row.status = params[1];
+        row.alasan_penolakan = params[2] || null;
+        row.updated_at = new Date().toISOString();
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/^UPDATE pengajuan_surat SET document_id = \$2, status = \$3/i.test(q)) {
+        const row = state.pengajuan_surat.find((p) => p.id === params[0]);
+        if (!row) return { rows: [], rowCount: 0 };
+        row.document_id = params[1];
+        row.status = params[2];
+        row.updated_at = new Date().toISOString();
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/^UPDATE pengajuan_surat SET status = 'Surat Telah Diterbitkan', signature_id = \$2, verify_token = \$3/i.test(q)) {
+        const row = state.pengajuan_surat.find((p) => p.document_id === params[0]);
+        if (!row) return { rows: [], rowCount: 0 };
+        row.status = 'Surat Telah Diterbitkan';
+        row.signature_id = params[1];
+        row.verify_token = params[2];
+        row.updated_at = new Date().toISOString();
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/WHERE id = \$1/i.test(q)) {
+        const row = state.pengajuan_surat.find((p) => p.id === params[0]);
+        return { rows: row ? [cloneRow(row)] : [], rowCount: row ? 1 : 0 };
+      }
+      if (/WHERE mahasiswa_id = \$1/i.test(q)) {
+        const rows = state.pengajuan_surat.filter((p) => p.mahasiswa_id === params[0]).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(cloneRow);
+        return { rows, rowCount: rows.length };
+      }
+      if (/WHERE target_lecturer_id = \$1/i.test(q)) {
+        const rows = state.pengajuan_surat.filter((p) => p.target_lecturer_id === params[0]).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(cloneRow);
+        return { rows, rowCount: rows.length };
+      }
+      const rows = [...state.pengajuan_surat].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(cloneRow);
+      return { rows, rowCount: rows.length };
+    }
+
+    if (/FROM anggota_pengajuan\b/i.test(q) || /INTO anggota_pengajuan\b/i.test(q)) {
+      if (/^INSERT INTO anggota_pengajuan\b/i.test(q)) {
+        const now = new Date().toISOString();
+        const [pengajuan_id, nama, nim, program_studi] = params;
+        const row = { id: crypto.randomUUID(), pengajuan_id, nama, nim, program_studi, created_at: now, updated_at: now };
+        state.anggota_pengajuan.push(row);
+        return { rows: [cloneRow(row)], rowCount: 1 };
+      }
+      if (/WHERE pengajuan_id = \$1/i.test(q)) {
+        const rows = state.anggota_pengajuan.filter((a) => a.pengajuan_id === params[0]).map(cloneRow);
         return { rows, rowCount: rows.length };
       }
     }

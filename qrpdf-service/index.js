@@ -55,6 +55,7 @@ app.post('/render', upload.fields([{ name: 'pdf', maxCount: 1 }, { name: 'signat
     pdfBuf: req.files.pdf[0].buffer,
     signatureBuf: req.files.signature[0].buffer,
     label: b.label, page: parseInt(b.page, 10) || 1, x: parseFloat(b.x), y: parseFloat(b.y),
+    width: b.width !== undefined ? parseFloat(b.width) : undefined,
     qrPage: b.qr_page !== undefined ? parseInt(b.qr_page, 10) || 1 : undefined,
     qrX: b.qr_x !== undefined ? parseFloat(b.qr_x) : undefined,
     qrY: b.qr_y !== undefined ? parseFloat(b.qr_y) : undefined,

@@ -4,9 +4,10 @@ import { PageHeader } from '../../components/Layout';
 import Icon from '../../components/Icon';
 import StatusBadge from '../../components/StatusBadge';
 import DownloadMenu from '../../components/DownloadMenu';
+import Modal from '../../components/Modal';
 import Pagination from '../../components/Pagination';
 import { useToast } from '../../components/Toast';
-import { docs, requestsApi } from '../../lib/api';
+import { docs, internshipApi, requestsApi } from '../../lib/api';
 import { fmtDate, fmtDateTime } from '../../lib/format';
 
 const PAGE_SIZE = 8;
@@ -17,6 +18,8 @@ const card = 'bg-light-surface-container-lowest rounded-md shadow-[0_4px_16px_rg
 export default function MySubmissions() {
   const toast = useToast();
   const [list, setList] = useState(null);
+  const [internships, setInternships] = useState(null);
+  const [selectedInternship, setSelectedInternship] = useState(null);
   const [error, setError] = useState('');
   const [f, setF] = useState({ status: '', q: '' });
   const [page, setPage] = useState(1);
@@ -32,6 +35,11 @@ export default function MySubmissions() {
         setList([]);
         setError(e.message);
       });
+
+    internshipApi
+      .listMine()
+      .then((rows) => setInternships(Array.isArray(rows) ? rows : []))
+      .catch(() => setInternships([]));
   }, []);
 
   useEffect(() => {
@@ -218,6 +226,154 @@ export default function MySubmissions() {
           onPageChange={setPage}
         />
       </section>
+
+      <section id="magang" className={`${card} scroll-mt-6`} aria-label="Riwayat Pengajuan Surat Magang">
+        <header className="p-5 border-b border-light-outline-variant flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-headline text-headline-sm text-light-on-surface">Pengajuan Surat Magang</h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant">
+              Pantau status permohonan surat pengantar magang individu maupun kelompok.
+            </p>
+          </div>
+        </header>
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-light-outline-variant bg-light-surface-container-low">
+                {['Instansi Tujuan', 'Jenis', 'Periode Magang', 'Status', 'Diperbarui'].map((h) => (
+                  <th key={h} scope="col" className="py-3.5 px-4 font-body text-label-sm text-light-on-surface-variant whitespace-nowrap">
+                    {h}
+                  </th>
+                ))}
+                <th scope="col" className="py-3.5 px-4 font-body text-label-sm text-light-on-surface-variant text-right">
+                  Aksi
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-light-outline-variant">
+              {!internships && (
+                <tr>
+                  <td colSpan={6} className="py-8 px-4 text-center text-body-sm text-light-on-surface-variant">
+                    Memuat pengajuan magang…
+                  </td>
+                </tr>
+              )}
+              {internships && internships.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-8 px-4 text-center text-body-sm text-light-on-surface-variant">
+                    Belum ada pengajuan surat magang.
+                  </td>
+                </tr>
+              )}
+              {(internships || []).map((item) => (
+                <tr key={item.id} className="hover:bg-light-surface-container-low">
+                  <td className="py-3.5 px-4">
+                    <div className="font-body text-body-md font-medium text-light-on-surface">{item.nama_instansi}</div>
+                    <div className="font-body text-body-sm text-light-on-surface-variant">
+                      {item.nama_penerima} · {item.jabatan_penerima}
+                    </div>
+                    {item.status === 'Ditolak' && item.alasan_penolakan && (
+                      <div className="font-body text-body-sm text-action-red mt-0.5">
+                        Alasan ditolak: {item.alasan_penolakan}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant capitalize whitespace-nowrap">
+                    {item.jenis_pengajuan === 'kelompok' ? `Kelompok (+${item.anggota?.length || 0})` : 'Individu'}
+                  </td>
+                  <td className="py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant whitespace-nowrap tabular-nums">
+                    {item.tanggal_mulai} s.d. {item.tanggal_selesai}
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <StatusBadge status={item.status} />
+                  </td>
+                  <td className="py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant whitespace-nowrap tabular-nums">
+                    {fmtDateTime(item.updated_at || item.created_at)}
+                  </td>
+                  <td className="py-3.5 px-4 text-right">
+                    <div className="inline-flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedInternship(item)}
+                        className="h-8 px-2.5 rounded border border-light-outline-variant bg-white text-light-on-surface hover:bg-light-surface-container font-body text-label-sm cursor-pointer"
+                      >
+                        Detail
+                      </button>
+                      {item.status === 'Surat Telah Diterbitkan' && item.signature_id && (
+                        <DownloadMenu
+                          doc={{ id: item.document_id, signature_id: item.signature_id, name: `Surat_Magang_${item.nama_instansi}` }}
+                          onPick={handleDownload}
+                          compact
+                        />
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {selectedInternship && (
+        <Modal
+          title="Detail Pengajuan Surat Magang"
+          maxWidth="max-w-2xl"
+          onClose={() => setSelectedInternship(null)}
+          footer={
+            <button
+              type="button"
+              onClick={() => setSelectedInternship(null)}
+              className="px-4 py-2 rounded border border-light-outline-variant bg-white text-light-on-surface font-body text-label-lg cursor-pointer"
+            >
+              Tutup
+            </button>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-headline text-headline-sm text-light-on-surface">{selectedInternship.nama_instansi}</h3>
+              <StatusBadge status={selectedInternship.status} />
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md bg-light-surface-container-low p-4 text-body-sm">
+              <div>
+                <dt className="text-label-sm text-light-on-surface-variant">Penerima</dt>
+                <dd>{selectedInternship.nama_penerima} ({selectedInternship.jabatan_penerima})</dd>
+              </div>
+              <div>
+                <dt className="text-label-sm text-light-on-surface-variant">Periode Magang</dt>
+                <dd>{selectedInternship.tanggal_mulai} s.d. {selectedInternship.tanggal_selesai}</dd>
+              </div>
+              <div>
+                <dt className="text-label-sm text-light-on-surface-variant">Jenis Pengajuan</dt>
+                <dd className="capitalize">{selectedInternship.jenis_pengajuan}</dd>
+              </div>
+              <div>
+                <dt className="text-label-sm text-light-on-surface-variant">Dosen Tujuan</dt>
+                <dd>{selectedInternship.lecturer_name || '-'}</dd>
+              </div>
+            </dl>
+            {selectedInternship.alasan_penolakan && (
+              <p className="rounded bg-light-error-container text-light-on-error-container px-3 py-2 text-body-sm">
+                Alasan Penolakan: {selectedInternship.alasan_penolakan}
+              </p>
+            )}
+            {selectedInternship.jenis_pengajuan === 'kelompok' && selectedInternship.anggota?.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h4 className="font-headline text-title-sm text-light-on-surface">Daftar Anggota Kelompok</h4>
+                <ul className="divide-y divide-light-outline-variant rounded border border-light-outline-variant">
+                  {selectedInternship.anggota.map((a) => (
+                    <li key={a.id} className="px-3 py-2 text-body-sm flex flex-wrap justify-between gap-2">
+                      <span className="font-medium">{a.nama}</span>
+                      <span className="text-light-on-surface-variant">{a.nim} · {a.program_studi}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

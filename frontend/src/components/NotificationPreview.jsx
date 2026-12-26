@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Modal from './Modal';
 import Icon from './Icon';
 import { notificationsApi } from '../lib/api';
@@ -32,6 +33,7 @@ export function NotificationButton({ count, onClick, dark = false }) {
 }
 
 export function useNotificationPreview() {
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -66,14 +68,29 @@ export function useNotificationPreview() {
     }
   }
 
-  async function markRead(id) {
-    const target = items.find((item) => item.id === id);
-    if (!target || target.is_read) return;
-    try {
-      await notificationsApi.markRead(id);
-      setItems((prev) => prev.map((item) => (item.id === id ? { ...item, is_read: true } : item)));
-    } catch (err) {
-      setError(err.message || 'Gagal memperbarui status baca');
+  async function handleOpen(item) {
+    if (!item.is_read) {
+      setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, is_read: true } : x)));
+      notificationsApi.markRead(item.id).catch(() => {});
+    }
+
+    let target = item.link || '/dashboard';
+    if (!item.link || item.link === '/dashboard') {
+      if (item.category === 'incoming_letter') target = '/dashboard#surat-masuk';
+      else if (item.category === 'incoming_request') target = '/dashboard#pengajuan-magang';
+    } else if (item.link === '/pengajuan-saya' && /magang/i.test(`${item.title} ${item.detail}`)) {
+      target = '/pengajuan-saya#magang';
+    }
+
+    setOpen(false);
+    const [path, hash] = target.split('#');
+    navigate(target);
+    if (hash) {
+      setTimeout(() => {
+        document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    } else if (path === window.location.pathname) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 
@@ -109,8 +126,8 @@ export function useNotificationPreview() {
             <button
               key={item.id}
               type="button"
-              onClick={() => markRead(item.id)}
-              className={`rounded-md border border-light-outline-variant p-3 text-left transition-colors cursor-pointer ${
+              onClick={() => handleOpen(item)}
+              className={`rounded-md border border-light-outline-variant p-3 text-left transition-colors cursor-pointer hover:border-brand-blue hover:bg-light-primary-container/20 ${
                 item.is_read ? 'bg-white' : 'bg-light-surface-container-low'
               }`}
             >
@@ -126,7 +143,10 @@ export function useNotificationPreview() {
               <span className="mt-1 block font-body text-body-sm text-light-on-surface-variant">{item.detail}</span>
               <div className="mt-2 flex items-center justify-between gap-2 font-body text-label-sm text-light-on-surface-variant">
                 <span>{fmtDateTime(item.created_at)}</span>
-                <span>{item.is_read ? 'Sudah dibaca' : 'Belum dibaca'}</span>
+                <span className="flex items-center gap-2">
+                  <span>{item.is_read ? 'Sudah dibaca' : 'Belum dibaca'}</span>
+                  {item.link && <span className="font-medium text-brand-blue">Buka →</span>}
+                </span>
               </div>
             </button>
           ))}

@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS signatures (
   qr_y             REAL NOT NULL,
   sig_x            REAL,
   sig_y            REAL,
+  sig_width        REAL,
   signed_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   revoked_at       TIMESTAMPTZ,
   revoke_reason    TEXT
@@ -38,6 +39,9 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='signatures' AND column_name='sig_y') THEN
     ALTER TABLE signatures ADD COLUMN sig_y REAL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='signatures' AND column_name='sig_width') THEN
+    ALTER TABLE signatures ADD COLUMN sig_width REAL;
   END IF;
 END $$;
 

@@ -675,7 +675,7 @@ app.get(
   requireRole('dosen', 'admin'),
   wrap(async (req, res) => {
     const { rows } = await pool.query(
-      `SELECT id, full_name, email FROM users WHERE role = 'mahasiswa' AND is_active = TRUE ORDER BY full_name ASC`
+      `SELECT id, full_name, email, identity_number, study_program FROM users WHERE role = 'mahasiswa' AND is_active = TRUE ORDER BY full_name ASC`
     );
     res.json(rows);
   })

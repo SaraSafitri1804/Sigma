@@ -390,6 +390,30 @@ export const lettersApi = {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
+  pdfBlobUrl: async (id) => {
+    if (USE_MOCK) {
+      throw new ApiError('Mode contoh: pratinjau PDF hanya tersedia saat backend aktif.', 501);
+    }
+    const res = await request(`/api/documents/letters/${id}/pdf`, { raw: true });
+    return URL.createObjectURL(await res.blob());
+  },
+  downloadPdf: async (id, fallbackName = 'surat-resmi') => {
+    if (USE_MOCK) {
+      throw new ApiError('Mode contoh: unduhan PDF hanya tersedia saat backend aktif.', 501);
+    }
+    const res = await request(`/api/documents/letters/${id}/pdf`, { raw: true });
+    const cd = res.headers.get('content-disposition') || '';
+    const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd);
+    const filename = m ? decodeURIComponent(m[1]) : `${fallbackName}.pdf`;
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  },
   updateStatus: async (id, status) => {
     if (USE_MOCK) {
       await delay(120);
@@ -434,6 +458,19 @@ export const notificationsApi = {
     }
     return request('/api/documents/notifications/read-all', { method: 'POST' });
   },
+};
+
+export const internshipApi = {
+  listMine: () => request('/api/documents/internship-requests/mine'),
+  listIncoming: () => request('/api/documents/internship-requests/incoming'),
+  submit: (data) => request('/api/documents/internship-requests', { method: 'POST', json: data }),
+  updateStatus: (id, status, alasan_penolakan = null) =>
+    request(`/api/documents/internship-requests/${id}/status`, {
+      method: 'PATCH',
+      json: { status, alasan_penolakan },
+    }),
+  generateLetter: (id) =>
+    request(`/api/documents/internship-requests/${id}/generate-letter`, { method: 'POST' }),
 };
 
 export const requestsApi = {
@@ -613,11 +650,14 @@ const real = {
     const res = await request(`/api/documents/${docId}/preview/${page}`, { raw: true });
     return URL.createObjectURL(await res.blob());
   },
-  async sign({ docId, name, type, additional_info, field_of_study, label, page, x, y, qrPage, qrX, qrY, skipMetadataUpdate = false }) {
+  async sign({ docId, name, type, additional_info, field_of_study, label, page, x, y, width, qrPage, qrX, qrY, skipMetadataUpdate = false }) {
     if (!skipMetadataUpdate) {
       await request(`/api/documents/${docId}`, { method: 'PUT', json: { name, type, additional_info, field_of_study } });
     }
     const payload = { document_id: docId, label, page, x, y };
+    if (width !== undefined && width !== null) {
+      payload.width = width;
+    }
     if (qrX !== undefined && qrY !== undefined) {
       payload.qr_page = qrPage ?? page;
       payload.qr_x = qrX;

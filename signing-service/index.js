@@ -278,6 +278,8 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
   const page = parseInt(req.body?.page, 10);
   const x = Number(req.body?.x);
   const y = Number(req.body?.y);
+  const rawWidth = req.body?.width !== undefined ? Number(req.body?.width) : null;
+  const sigWidth = rawWidth !== null && Number.isFinite(rawWidth) ? rawWidth : null;
   const hasSeparateQr = req.body?.qr_x !== undefined || req.body?.qr_y !== undefined;
   const qrPage = req.body?.qr_page !== undefined ? parseInt(req.body.qr_page, 10) : page;
   const qrX = hasSeparateQr ? Number(req.body?.qr_x) : x;
@@ -285,6 +287,9 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
   if (!UUID.test(String(document_id))) throw httpErr(400, 'document_id tidak valid');
   if (!Number.isInteger(page) || page < 1) throw httpErr(400, 'page harus bilangan bulat >= 1');
   if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) throw httpErr(400, 'x dan y harus antara 0 dan 1');
+  if (sigWidth !== null && (sigWidth < 0.22 || sigWidth > 0.9)) {
+    throw httpErr(400, 'width blok tanda tangan harus antara 0.22 dan 0.9');
+  }
   if (hasSeparateQr) {
     if (!Number.isInteger(qrPage) || qrPage < 1) throw httpErr(400, 'qr_page harus bilangan bulat >= 1');
     if (!(qrX >= 0 && qrX <= 1 && qrY >= 0 && qrY <= 1)) throw httpErr(400, 'qr_x dan qr_y harus antara 0 dan 1');
@@ -338,6 +343,7 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
     signed_at: signedAt.toISOString(),
     name: doc.name, type: doc.type, additional_info: doc.additional_info || '', field_of_study: doc.field_of_study,
   };
+  if (sigWidth !== null) renderFields.width = sigWidth;
   if (hasSeparateQr) {
     renderFields.qr_page = qrPage;
     renderFields.qr_x = qrX;
@@ -368,12 +374,12 @@ app.post('/', requireUser, requireRole('dosen'), wrap(async (req, res) => {
     const ins = await client.query(
       `INSERT INTO signatures (
          id, document_id, requester_id, signer_id, token, doc_name, doc_type, additional_info, field_of_study,
-         original_format, page_count, signer_name, signer_position, label, qr_page, qr_x, qr_y, signed_at, sig_x, sig_y
+         original_format, page_count, signer_name, signer_position, label, qr_page, qr_x, qr_y, signed_at, sig_x, sig_y, sig_width
        )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING *`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING *`,
       [
         id, doc.id, requesterId, req.userId, token, doc.name, doc.type, doc.additional_info, doc.field_of_study,
-        doc.original_format, doc.page_count, signerName, user.position || null, label || null, qrPage, qrX, qrY, signedAt, x, y,
+        doc.original_format, doc.page_count, signerName, user.position || null, label || null, qrPage, qrX, qrY, signedAt, x, y, sigWidth,
       ]
     );
     for (const f of files) {
@@ -461,6 +467,18 @@ app.get('/:id/download', requireUser, wrap(async (req, res) => {
   res.setHeader('Content-Type', type);
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`);
   res.sendFile(path.join(STORAGE, s.id, f.file_path));
+}));
+
+// GET /internal/signatures/:id/pdf -> dipakai Document Service untuk unduhan surat resmi oleh mahasiswa penerima
+app.get('/internal/signatures/:id/pdf', requireInternal, wrap(async (req, res) => {
+  const s = await loadSignature(req.params.id);
+  const { rows } = await pool.query(
+    `SELECT * FROM signed_files WHERE signature_id = $1 AND format = 'pdf' LIMIT 1`,
+    [s.id]
+  );
+  if (!rows[0]) throw httpErr(404, 'File PDF bertanda tangan tidak ditemukan');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.sendFile(path.join(STORAGE, s.id, rows[0].file_path));
 }));
 
 /* ------------------------------------------------ internal: dipakai Verification Service */

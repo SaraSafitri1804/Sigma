@@ -37,21 +37,27 @@ function clampCoord(val, fallback) {
   return typeof val === 'number' && Number.isFinite(val) ? Math.min(1, Math.max(0, val)) : fallback;
 }
 
-function safeBoxPosition(W, H, boxW, boxH, x, y, margin) {
-  const availW = Math.max(0, W - boxW - 2 * margin);
-  const availH = Math.max(0, H - boxH - 2 * margin);
-  const left = margin + clampCoord(x, 0.92) * availW;
-  const top = margin + clampCoord(y, 0.92) * availH;
+const BLOCK_RATIO = 80 / 180;
+const MIN_REL_WIDTH = 0.22;
+const MAX_REL_WIDTH = 0.9;
+const DEFAULT_REL_WIDTH = 180 / 595;
+
+function safeBoxPosition(W, H, boxW, boxH, x, y) {
+  const availW = Math.max(0, W - boxW);
+  const availH = Math.max(0, H - boxH);
+  const left = clampCoord(x, 0.92) * availW;
+  const top = clampCoord(y, 0.92) * availH;
   const bottom = H - top - boxH;
   return { left, bottom };
 }
 
 /**
  * Blok Tanda Tangan Elektronik minimalis:
- * Kiri : QR Code dengan frame tipis
+ * Kiri : QR Code + "SCAN UNTUK VERIFIKASI"
  * Kanan: Mengetahui/Jabatan, Gambar tanda tangan, Nama & gelar, Penanda Tangan/Jabatan
+ * Ukuran dan posisi dihitung relatif terhadap dimensi halaman (W, H) sehingga konsisten dengan pratinjau.
  */
-async function stampCertificateBlock(pdf, { signatureBuf, qrBuf, label, signerName, signerPosition, page, x, y }) {
+async function stampCertificateBlock(pdf, { signatureBuf, qrBuf, label, signerName, signerPosition, page, x, y, width }) {
   const pages = pdf.getPages();
   const targetPage = page || pages.length;
   const pg = pages[Math.min(Math.max(1, targetPage), pages.length) - 1];
@@ -61,15 +67,22 @@ async function stampCertificateBlock(pdf, { signatureBuf, qrBuf, label, signerNa
   const qrImg = await pdf.embedPng(qrBuf);
   const sigImg = await tryEmbedImage(pdf, signatureBuf);
 
-  const s = Math.min(1.3, Math.max(0.7, W / 595));
-  const margin = 18 * s;
-  const boxW = Math.min(230 * s, W - 2 * margin);
-  const boxH = 84 * s;
-  const { left, bottom } = safeBoxPosition(W, H, boxW, boxH, x, y, margin);
+  const relW = typeof width === 'number' && Number.isFinite(width)
+    ? Math.min(MAX_REL_WIDTH, Math.max(MIN_REL_WIDTH, width))
+    : DEFAULT_REL_WIDTH;
+
+  let boxW = W * relW;
+  let boxH = boxW * BLOCK_RATIO;
+  if (boxH > H * 0.45) {
+    boxH = H * 0.45;
+    boxW = boxH / BLOCK_RATIO;
+  }
+  const s = boxW / 180;
+  const { left, bottom } = safeBoxPosition(W, H, boxW, boxH, x, y);
 
   // Kiri: QR Code + "SCAN UNTUK VERIFIKASI" (tanpa border kotak)
-  const qrColW = 68 * s;
-  const qrSize = 60 * s;
+  const qrColW = 64 * s;
+  const qrSize = 56 * s;
   const qrX = left + (qrColW - qrSize) / 2;
   const qrY = bottom + boxH - qrSize - 4 * s;
   pg.drawImage(qrImg, {
@@ -80,7 +93,7 @@ async function stampCertificateBlock(pdf, { signatureBuf, qrBuf, label, signerNa
   });
 
   const scanCaption = 'SCAN UNTUK VERIFIKASI';
-  const scanSize = 5.1 * s;
+  const scanSize = 4.7 * s;
   const scanW = bold.widthOfTextAtSize(scanCaption, scanSize);
   pg.drawText(scanCaption, {
     x: left + (qrColW - scanW) / 2,
@@ -91,19 +104,19 @@ async function stampCertificateBlock(pdf, { signatureBuf, qrBuf, label, signerNa
   });
 
   // Kanan: Label, Gambar Tanda Tangan, Nama & Gelar, Jabatan
-  const rightX = left + qrColW + 12 * s;
-  const rightW = Math.max(60 * s, left + boxW - rightX);
+  const rightX = left + qrColW + 8 * s;
+  const rightW = Math.max(50 * s, left + boxW - rightX);
 
-  pg.drawText(truncate(label || 'Mengetahui, Dosen', bold, 9.5 * s, rightW), {
+  pg.drawText(truncate(label || 'Mengetahui, Dosen', bold, 9 * s, rightW), {
     x: rightX,
-    y: bottom + boxH - 12 * s,
-    size: 9.5 * s,
+    y: bottom + boxH - 11 * s,
+    size: 9 * s,
     font: bold,
     color: DARK,
   });
 
-  const sigAreaY = bottom + 26 * s;
-  const sigAreaH = 40 * s;
+  const sigAreaY = bottom + 25 * s;
+  const sigAreaH = 38 * s;
   if (sigImg) {
     const ratio = Math.min(rightW / sigImg.width, sigAreaH / sigImg.height);
     const sw = sigImg.width * ratio;
@@ -116,18 +129,18 @@ async function stampCertificateBlock(pdf, { signatureBuf, qrBuf, label, signerNa
     });
   }
 
-  pg.drawText(truncate(signerName || '-', bold, 9 * s, rightW), {
+  pg.drawText(truncate(signerName || '-', bold, 8.6 * s, rightW), {
     x: rightX,
-    y: bottom + 15 * s,
-    size: 9 * s,
+    y: bottom + 14 * s,
+    size: 8.6 * s,
     font: bold,
     color: DARK,
   });
 
-  pg.drawText(truncate(signerPosition || 'Penanda Tangan', font, 7.5 * s, rightW), {
+  pg.drawText(truncate(signerPosition || 'Penanda Tangan', font, 7.2 * s, rightW), {
     x: rightX,
     y: bottom + 4 * s,
-    size: 7.5 * s,
+    size: 7.2 * s,
     font,
     color: GRAY,
   });
@@ -166,6 +179,7 @@ async function renderSignedPdf(f) {
     page: f.page || f.qrPage || pdf.getPageCount(),
     x: f.x,
     y: f.y,
+    width: f.width,
   });
 
   if (f.name) pdf.setTitle(clean(f.name));

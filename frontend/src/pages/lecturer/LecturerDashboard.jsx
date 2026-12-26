@@ -8,7 +8,7 @@ import Icon from '../../components/Icon';
 import LetterPreview from '../../components/LetterPreview';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { docs, lettersApi, requestsApi } from '../../lib/api';
+import { docs, internshipApi, lettersApi, requestsApi } from '../../lib/api';
 import { fmtDate, fmtDateTime, fullName } from '../../lib/format';
 
 const card = 'bg-light-surface-container-lowest rounded-md shadow-[0_4px_16px_rgba(11,79,158,0.06)]';
@@ -80,6 +80,11 @@ export default function LecturerDashboard() {
   const [incoming, setIncoming] = useState(null);
   const [sentLetters, setSentLetters] = useState(null);
   const [incomingLetters, setIncomingLetters] = useState(null);
+  const [internships, setInternships] = useState(null);
+  const [selectedInternship, setSelectedInternship] = useState(null);
+  const [rejectInternshipReason, setRejectInternshipReason] = useState('');
+  const [showRejectInternship, setShowRejectInternship] = useState(false);
+  const [busyInternship, setBusyInternship] = useState(false);
   const [rejectItem, setRejectItem] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [showLetterPreview, setShowLetterPreview] = useState(false);
@@ -114,6 +119,11 @@ export default function LecturerDashboard() {
       .listIncoming()
       .then((rows) => setIncomingLetters(Array.isArray(rows) ? rows : []))
       .catch(() => setIncomingLetters([]));
+
+    internshipApi
+      .listIncoming()
+      .then((rows) => setInternships(Array.isArray(rows) ? rows : []))
+      .catch(() => setInternships([]));
   }, []);
 
   useEffect(() => {
@@ -165,6 +175,51 @@ export default function LecturerDashboard() {
       toast('Mengunduh lampiran surat…');
     } catch (e) {
       toast(e.message, 'error');
+    }
+  }
+
+  async function handleInternshipStatus(item, nextStatus, alasan = null) {
+    setBusyInternship(true);
+    try {
+      const updated = await internshipApi.updateStatus(item.id, nextStatus, alasan);
+      setInternships((prev) => (prev || []).map((x) => (x.id === item.id ? updated : x)));
+      setSelectedInternship(updated);
+      setShowRejectInternship(false);
+      setRejectInternshipReason('');
+      toast(`Status pengajuan diubah ke "${nextStatus}".`);
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setBusyInternship(false);
+    }
+  }
+
+  async function handleGenerateInternshipLetter(item) {
+    setBusyInternship(true);
+    try {
+      const res = await internshipApi.generateLetter(item.id);
+      toast('Surat pengantar magang berhasil dibuat. Silakan tempatkan tanda tangan elektronik.');
+      setSelectedInternship(null);
+      navigate(
+        `/tanda-tangani?docId=${encodeURIComponent(res.document_id)}${res.request_id ? `&requestId=${encodeURIComponent(res.request_id)}` : ''}`,
+        {
+          state: {
+            request: {
+              id: res.request_id || res.pengajuan.id,
+              document_id: res.document_id,
+              doc_name: `Surat Pengantar Magang - ${item.nama_instansi}`,
+              doc_type: 'Surat Pengantar Magang',
+              field_of_study: item.mahasiswa_prodi || 'Umum',
+              additional_info: `Instansi: ${item.nama_instansi} (${item.tanggal_mulai} s.d. ${item.tanggal_selesai})`,
+              page_count: 1,
+            },
+          },
+        }
+      );
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setBusyInternship(false);
     }
   }
 
@@ -404,6 +459,179 @@ export default function LecturerDashboard() {
           )}
         </article>
       </section>
+
+      <section id="pengajuan-magang" className={`${card} p-5 flex flex-col gap-3 scroll-mt-6`} aria-label="Pengajuan Surat Magang Mahasiswa">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-headline text-headline-sm text-light-on-surface">Pengajuan Surat Magang</h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant">
+              Periksa permohonan magang individu/kelompok, buat surat resmi, lalu tandatangani secara elektronik.
+            </p>
+          </div>
+        </header>
+        {!internships && <p className="text-body-sm text-light-on-surface-variant">Memuat pengajuan magang…</p>}
+        {internships && internships.length === 0 && (
+          <p className="rounded border border-dashed border-light-outline-variant p-4 text-body-sm text-light-on-surface-variant">
+            Belum ada pengajuan surat magang masuk.
+          </p>
+        )}
+        {internships && internships.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {internships.map((item) => (
+              <div
+                key={item.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  setSelectedInternship(item);
+                  setShowRejectInternship(false);
+                  setRejectInternshipReason('');
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedInternship(item);
+                  }
+                }}
+                className="rounded-md border border-light-outline-variant bg-white p-4 flex flex-col gap-2 cursor-pointer hover:border-brand-blue hover:bg-light-surface-container-low transition-colors"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-body text-title-sm text-light-on-surface break-words">{item.nama_instansi}</p>
+                    <p className="font-body text-body-sm text-light-on-surface-variant">
+                      {item.mahasiswa_nama} ({item.jenis_pengajuan === 'kelompok' ? `Kelompok +${item.anggota?.length || 0}` : 'Individu'})
+                    </p>
+                  </div>
+                  <StatusBadge status={item.status} />
+                </div>
+                <p className="font-body text-label-sm text-light-on-surface-variant">
+                  Periode: {item.tanggal_mulai} s.d. {item.tanggal_selesai}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {selectedInternship && (
+        <Modal
+          title="Detail Pengajuan Surat Magang"
+          maxWidth="max-w-2xl"
+          onClose={() => !busyInternship && setSelectedInternship(null)}
+          footer={
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={busyInternship}
+                onClick={() => setSelectedInternship(null)}
+                className="px-4 py-2 rounded border border-light-outline-variant bg-white text-light-on-surface font-body text-label-lg cursor-pointer"
+              >
+                Tutup
+              </button>
+              {selectedInternship.status !== 'Ditolak' && selectedInternship.status !== 'Surat Telah Diterbitkan' && (
+                <>
+                  <button
+                    type="button"
+                    disabled={busyInternship}
+                    onClick={() => setShowRejectInternship((v) => !v)}
+                    className="px-4 py-2 rounded border border-action-red/40 text-action-red font-body text-label-lg cursor-pointer"
+                  >
+                    Tolak
+                  </button>
+                  {selectedInternship.status === 'Menunggu Persetujuan' && (
+                    <button
+                      type="button"
+                      disabled={busyInternship}
+                      onClick={() => handleInternshipStatus(selectedInternship, 'Diproses Dosen')}
+                      className="px-4 py-2 rounded border border-brand-blue text-brand-blue font-body text-label-lg cursor-pointer"
+                    >
+                      Setujui / Proses
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busyInternship}
+                    onClick={() => handleGenerateInternshipLetter(selectedInternship)}
+                    className="px-4 py-2 rounded bg-brand-blue text-white hover:bg-accent-blue font-body text-label-lg cursor-pointer disabled:opacity-60"
+                  >
+                    {busyInternship ? 'Memproses…' : 'Buat Surat & Tandatangani'}
+                  </button>
+                </>
+              )}
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-headline text-headline-sm text-light-on-surface">{selectedInternship.nama_instansi}</h3>
+              <StatusBadge status={selectedInternship.status} />
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md bg-light-surface-container-low p-4 text-body-sm">
+              <div>
+                <dt className="text-label-sm text-light-on-surface-variant">Pemohon Utama</dt>
+                <dd className="font-medium">{selectedInternship.mahasiswa_nama}</dd>
+                <dd className="text-light-on-surface-variant">{selectedInternship.mahasiswa_nim || '-'} · {selectedInternship.mahasiswa_prodi || '-'}</dd>
+                <dd className="text-light-on-surface-variant">{selectedInternship.mahasiswa_email}</dd>
+              </div>
+              <div>
+                <dt className="text-label-sm text-light-on-surface-variant">Instansi & Penerima</dt>
+                <dd className="font-medium">{selectedInternship.nama_instansi}</dd>
+                <dd>{selectedInternship.nama_penerima} ({selectedInternship.jabatan_penerima})</dd>
+              </div>
+              <div>
+                <dt className="text-label-sm text-light-on-surface-variant">Periode Magang</dt>
+                <dd>{selectedInternship.tanggal_mulai} s.d. {selectedInternship.tanggal_selesai}</dd>
+              </div>
+              <div>
+                <dt className="text-label-sm text-light-on-surface-variant">Jenis Pengajuan</dt>
+                <dd className="capitalize">{selectedInternship.jenis_pengajuan}</dd>
+              </div>
+            </dl>
+            {selectedInternship.jenis_pengajuan === 'kelompok' && selectedInternship.anggota?.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h4 className="font-headline text-title-sm text-light-on-surface">Daftar Anggota Kelompok</h4>
+                <ul className="divide-y divide-light-outline-variant rounded border border-light-outline-variant">
+                  {selectedInternship.anggota.map((a) => (
+                    <li key={a.id} className="px-3 py-2 text-body-sm flex flex-wrap justify-between gap-2">
+                      <span className="font-medium">{a.nama}</span>
+                      <span className="text-light-on-surface-variant">{a.nim} · {a.program_studi}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {selectedInternship.alasan_penolakan && (
+              <p className="rounded bg-light-error-container text-light-on-error-container px-3 py-2 text-body-sm">
+                Alasan Penolakan: {selectedInternship.alasan_penolakan}
+              </p>
+            )}
+            {showRejectInternship && (
+              <div className="flex flex-col gap-2 rounded border border-action-red/40 p-3">
+                <label className="flex flex-col gap-1 text-label-sm text-light-on-surface">
+                  <span>Alasan Penolakan (wajib diisi)</span>
+                  <textarea
+                    rows={2}
+                    value={rejectInternshipReason}
+                    onChange={(e) => setRejectInternshipReason(e.target.value)}
+                    placeholder="Tuliskan alasan penolakan pengajuan magang..."
+                    className="w-full rounded border border-light-outline-variant px-3 py-2 text-body-sm"
+                  />
+                </label>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={busyInternship || !rejectInternshipReason.trim()}
+                    onClick={() => handleInternshipStatus(selectedInternship, 'Ditolak', rejectInternshipReason.trim())}
+                    className="px-4 py-1.5 rounded bg-action-red text-white text-label-sm cursor-pointer disabled:opacity-50"
+                  >
+                    Konfirmasi Tolak
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
 
       {showLetterPreview && <LetterPreview onClose={() => setShowLetterPreview(false)} onSent={loadData} />}
       {rejectItem && (

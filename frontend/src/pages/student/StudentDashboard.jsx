@@ -18,6 +18,8 @@ export default function StudentDashboard() {
   const [list, setList] = useState(null);
   const [incomingLetters, setIncomingLetters] = useState(null);
   const [selectedLetter, setSelectedLetter] = useState(null);
+  const [letterPreviewUrl, setLetterPreviewUrl] = useState('');
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [busyLetter, setBusyLetter] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -42,6 +44,33 @@ export default function StudentDashboard() {
       .then((rows) => setIncomingLetters(Array.isArray(rows) ? rows : []))
       .catch(() => setIncomingLetters([]));
   }, []);
+
+  useEffect(() => {
+    if (!selectedLetter?.signature_id) {
+      setLetterPreviewUrl((old) => {
+        old && URL.revokeObjectURL(old);
+        return '';
+      });
+      setLoadingPreview(false);
+      return;
+    }
+    let cancelled = false;
+    let url = '';
+    setLoadingPreview(true);
+    lettersApi
+      .pdfBlobUrl(selectedLetter.id)
+      .then((u) => {
+        if (cancelled) return URL.revokeObjectURL(u);
+        url = u;
+        setLetterPreviewUrl(u);
+      })
+      .catch(() => setLetterPreviewUrl(''))
+      .finally(() => !cancelled && setLoadingPreview(false));
+    return () => {
+      cancelled = true;
+      url && URL.revokeObjectURL(url);
+    };
+  }, [selectedLetter?.id, selectedLetter?.signature_id]);
 
   const stats = useMemo(() => {
     const l = list || [];
@@ -71,6 +100,19 @@ export default function StudentDashboard() {
       toast('Mengunduh lampiran surat…');
     } catch (e) {
       toast(e.message, 'error');
+    }
+  }
+
+  async function handleOpenLetter(ltr) {
+    setSelectedLetter(ltr);
+    if (ltr.recipient_id === user?.id && ltr.status === 'Terkirim') {
+      try {
+        const updated = await lettersApi.updateStatus(ltr.id, 'Dibaca');
+        setIncomingLetters((prev) => (prev || []).map((x) => (x.id === ltr.id ? updated : x)));
+        setSelectedLetter(updated);
+      } catch {
+        // tetap tampilkan modal meski gagal update status baca
+      }
     }
   }
 
@@ -177,31 +219,33 @@ export default function StudentDashboard() {
         </section>
       </div>
 
-      <section className={`${card} p-6 flex flex-col gap-4`} aria-label="Surat diterima">
+      <section id="surat-masuk" className={`${card} p-6 flex flex-col gap-4 scroll-mt-6`} aria-label="Surat masuk">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-headline text-headline-sm text-light-on-surface">Surat Diterima</h2>
-            <p className="font-body text-body-sm text-light-on-surface-variant">Surat dari dosen atau fakultas yang ditujukan kepada Anda</p>
+            <h2 className="font-headline text-headline-sm text-light-on-surface">Surat Masuk</h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant">
+              Surat resmi dari Dosen, Kaprodi, Fakultas, atau Dekan yang ditujukan kepada Anda
+            </p>
           </div>
         </header>
-        {!incomingLetters && <p className="text-body-sm text-light-on-surface-variant">Memuat surat diterima…</p>}
+        {!incomingLetters && <p className="text-body-sm text-light-on-surface-variant">Memuat surat masuk…</p>}
         {incomingLetters && incomingLetters.length === 0 && (
           <p className="rounded border border-dashed border-light-outline-variant p-4 text-body-sm text-light-on-surface-variant">
-            Belum ada surat diterima.
+            Belum ada surat masuk.
           </p>
         )}
         {incomingLetters && incomingLetters.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {incomingLetters.slice(0, 6).map((ltr) => (
+            {incomingLetters.slice(0, 8).map((ltr) => (
               <div
                 key={ltr.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => setSelectedLetter(ltr)}
+                onClick={() => handleOpenLetter(ltr)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    setSelectedLetter(ltr);
+                    handleOpenLetter(ltr);
                   }
                 }}
                 className="rounded-lg border border-light-outline-variant p-4 flex flex-col gap-2 cursor-pointer hover:border-brand-blue hover:bg-light-surface-container-low transition-colors text-left"
@@ -218,9 +262,15 @@ export default function StudentDashboard() {
                 {ltr.summary && <p className="font-body text-body-sm text-light-on-surface-variant line-clamp-2">{ltr.summary}</p>}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-body text-label-sm text-light-on-surface-variant">
-                    Diperbarui: {fmtDateTime(ltr.updated_at || ltr.created_at)}
+                    {fmtDateTime(ltr.sent_at || ltr.updated_at || ltr.created_at)}
                   </p>
                   <div className="flex items-center gap-2">
+                    {ltr.signature_id && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-status-valid-container px-2 py-0.5 text-label-sm text-on-status-valid-container">
+                        <Icon name="qr_code_2" className="text-label-sm" />
+                        <span>QR Valid</span>
+                      </span>
+                    )}
                     {ltr.attachment_name && (
                       <button
                         type="button"
@@ -231,7 +281,7 @@ export default function StudentDashboard() {
                         className="inline-flex items-center gap-1 rounded border border-light-outline-variant bg-white px-2.5 py-1 font-body text-label-sm text-brand-blue hover:bg-light-primary-container cursor-pointer"
                       >
                         <Icon name="attach_file" className="text-label-sm" />
-                        <span className="max-w-[160px] truncate">{ltr.attachment_name}</span>
+                        <span className="max-w-[140px] truncate">{ltr.attachment_name}</span>
                       </button>
                     )}
                     <span className="font-body text-label-sm text-brand-blue">Buka</span>
@@ -245,7 +295,8 @@ export default function StudentDashboard() {
 
       {selectedLetter && (
         <Modal
-          title="Detail Surat Diterima"
+          title="Detail Surat Masuk"
+          maxWidth={selectedLetter.signature_id ? 'max-w-3xl' : 'max-w-xl'}
           onClose={() => setSelectedLetter(null)}
           footer={
             <>
@@ -256,6 +307,34 @@ export default function StudentDashboard() {
               >
                 Tutup
               </button>
+              {selectedLetter.verify_token && (
+                <a
+                  href={`/verify/${selectedLetter.verify_token}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-body text-label-lg"
+                >
+                  <Icon name="qr_code_2" className="text-title-md text-brand-blue" />
+                  <span>Verifikasi QR</span>
+                </a>
+              )}
+              {selectedLetter.signature_id && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await lettersApi.downloadPdf(selectedLetter.id, selectedLetter.title);
+                      toast('Mengunduh surat PDF…');
+                    } catch (e) {
+                      toast(e.message, 'error');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-brand-blue text-light-on-primary hover:bg-accent-blue font-body text-label-lg cursor-pointer"
+                >
+                  <Icon name="download" className="text-title-md" />
+                  <span>Unduh Surat PDF</span>
+                </button>
+              )}
               {selectedLetter.attachment_name && (
                 <button
                   type="button"
@@ -313,6 +392,27 @@ export default function StudentDashboard() {
                 <dd className="break-all">{selectedLetter.attachment_name || 'Tidak ada lampiran'}</dd>
               </div>
             </dl>
+
+            {selectedLetter.signature_id && (
+              <div className="flex flex-col gap-2">
+                <span className="font-body text-label-sm text-light-on-surface-variant">Pratinjau Isi Surat</span>
+                <div className="rounded-md border border-light-outline-variant bg-light-surface-container-low overflow-hidden h-[460px] flex items-center justify-center">
+                  {loadingPreview ? (
+                    <span className="font-body text-body-sm text-light-on-surface-variant">Memuat pratinjau surat…</span>
+                  ) : letterPreviewUrl ? (
+                    <iframe
+                      src={letterPreviewUrl}
+                      title={`Pratinjau ${selectedLetter.title}`}
+                      className="w-full h-full border-0 bg-white"
+                    />
+                  ) : (
+                    <span className="font-body text-body-sm text-light-on-surface-variant px-4 text-center">
+                      Pratinjau surat belum dapat dimuat. Silakan klik Unduh Surat PDF untuk membukanya.
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </Modal>
       )}
